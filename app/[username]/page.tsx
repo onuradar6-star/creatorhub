@@ -49,10 +49,13 @@ function ProfileContent() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [likedProjectsList, setLikedProjectsList] = useState<Project[]>([]);
-  const [activeTab, setActiveTab] = useState<'projects' | 'liked'>('projects');
+  const [savedProjectsList, setSavedProjectsList] = useState<Project[]>([]);
+  const [activeTab, setActiveTab] = useState<'projects' | 'liked' | 'saved'>('projects');
+  const [sortBy, setSortBy] = useState<'new' | 'popular'>('new');
   const [isOwner, setIsOwner] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [copiedProfile, setCopiedProfile] = useState(false);
 
   // Takip bilgileri
   const [followersCount, setFollowersCount] = useState(0);
@@ -95,8 +98,9 @@ function ProfileContent() {
         return;
       }
 
+      const ownerCheck = Boolean(uid && uid === profileData.id);
       setProfile(profileData);
-      setIsOwner(Boolean(uid && uid === profileData.id));
+      setIsOwner(ownerCheck);
 
       // Takipçi ve takip edilen sayıları
       const { count: fCount } = await supabase
@@ -150,13 +154,36 @@ function ProfileContent() {
       }
       setLikedProjectsList(likedProjects);
 
+      // 3) Kendi profiliyse kaydettiği projeleri çek
+      let savedProjects: Project[] = [];
+      if (ownerCheck && uid) {
+        const { data: userSavedRows } = await supabase
+          .from('project_bookmarks')
+          .select('project_id')
+          .eq('user_id', uid);
+
+        const savedIds = (userSavedRows || []).map((r) => r.project_id);
+        if (savedIds.length > 0) {
+          const { data: savedData } = await supabase
+            .from('projects')
+            .select('id, title, description, image_url, project_url, category, created_at, user_id')
+            .in('id', savedIds)
+            .order('created_at', { ascending: false });
+          savedProjects = (savedData || []) as Project[];
+        }
+      }
+      setSavedProjectsList(savedProjects);
+
       // Tüm benzersiz proje ID'leri için beğeni, kaydetme ve yorum verilerini getir
       const allProjectIds = Array.from(
-        new Set([...ownProjects.map((p) => p.id), ...likedProjects.map((p) => p.id)])
+        new Set([
+          ...ownProjects.map((p) => p.id),
+          ...likedProjects.map((p) => p.id),
+          ...savedProjects.map((p) => p.id),
+        ])
       );
 
       if (allProjectIds.length > 0) {
-        // Beğenileri çek
         const { data: likesData } = await supabase
           .from('project_likes')
           .select('project_id, user_id')
@@ -171,7 +198,6 @@ function ProfileContent() {
         setLikesCountMap(counts);
         setLikedIds(myLikes);
 
-        // Kaydedilenleri çek
         if (uid) {
           const { data: bmData } = await supabase
             .from('project_bookmarks')
@@ -181,7 +207,6 @@ function ProfileContent() {
           setBookmarkedIds(new Set(bmData?.map((b) => b.project_id) || []));
         }
 
-        // Yorumları çek
         const { data: commentsData } = await supabase
           .from('project_comments')
           .select(
@@ -207,6 +232,58 @@ function ProfileContent() {
   const totalReceivedLikes = useMemo(() => {
     return projects.reduce((sum, p) => sum + (likesCountMap[p.id] || 0), 0);
   }, [projects, likesCountMap]);
+
+  // En çok beğeni alan öne çıkan proje
+  const featuredProject = useMemo(() => {
+    if (projects.length < 2) return null;
+    const sorted = [...projects].sort(
+      (a, b) => (likesCountMap[b.id] || 0) - (likesCountMap[a.id] || 0)
+    );
+    const top = sorted[0];
+    return (likesCountMap[top.id] || 0) > 0 ? top : null;
+  }, [projects, likesCountMap]);
+
+  const displayedProjects = useMemo(() => {
+    const baseList =
+      activeTab === 'projects'
+        ? projects
+        : activeTab === 'liked'
+          ? likedProjectsList
+          : savedProjectsList;
+
+    if (sortBy === 'popular') {
+      return [...baseList].sort(
+        (a, b) => (likesCountMap[b.id] || 0) - (likesCountMap[a.id] || 0)
+      );
+    }
+    return [...baseList].sort(
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [activeTab, projects, likedProjectsList, savedProjectsList, sortBy, likesCountMap]);
+
+  async function handleShareProfile() {
+    const shareUrl = window.location.href;
+    if (typeof navigator !== 'undefined' && navigator.share && profile) {
+      try {
+        await navigator.share({
+          title: `${profile.display_name || profile.username} (@${profile.username}) — CreatorHub`,
+          text: profile.bio || 'CreatorHub profilini keşfet!',
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedProfile(true);
+      setTimeout(() => setCopiedProfile(false), 2000);
+    } catch {
+      setCopiedProfile(false);
+    }
+  }
 
   async function handleToggleFollow() {
     if (!currentUserId || !profile) {
@@ -278,6 +355,9 @@ function ProfileContent() {
     if (alreadySaved) {
       nextBm.delete(projectId);
       setBookmarkedIds(nextBm);
+      if (isOwner) {
+        setSavedProjectsList((prev) => prev.filter((p) => p.id !== projectId));
+      }
       await supabase
         .from('project_bookmarks')
         .delete()
@@ -326,21 +406,15 @@ function ProfileContent() {
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-3xl space-y-8 px-4 py-12">
-        <div className="animate-pulse rounded-2xl border border-zinc-200 bg-white p-6">
-          <div className="flex items-center gap-4">
-            <div className="h-20 w-20 rounded-full bg-zinc-200" />
-            <div className="flex-1 space-y-2">
-              <div className="h-6 w-40 rounded bg-zinc-200" />
-              <div className="h-4 w-28 rounded bg-zinc-200" />
-              <div className="h-3 w-56 rounded bg-zinc-200" />
-            </div>
+      <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white">
+        <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+        <div className="relative z-10 mx-auto max-w-5xl space-y-6 px-6 py-12">
+          <div className="h-56 animate-pulse rounded-3xl border border-white/[0.07] bg-white/[0.03]" />
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-64 animate-pulse rounded-2xl bg-white/[0.03]" />
+            ))}
           </div>
-          <div className="mt-5 h-4 w-full rounded bg-zinc-200" />
-        </div>
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-2xl bg-zinc-200" />
-          <div className="h-64 animate-pulse rounded-2xl bg-zinc-200" />
         </div>
       </main>
     );
@@ -348,16 +422,26 @@ function ProfileContent() {
 
   if (errorMsg || !profile) {
     return (
-      <main className="mx-auto max-w-md px-4 py-20 text-center">
-        <h1 className="text-xl font-bold text-zinc-900">Profil bulunamadı</h1>
-        <p className="mt-2 text-sm text-zinc-500">
-          @{username} kullanıcı adına sahip bir profil yok.
-        </p>
-        {errorMsg && (
-          <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-xs text-red-600">
-            Hata: {errorMsg}
+      <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#050507] px-6 py-24 text-center text-white">
+        <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+        <div className="relative z-10 max-w-md rounded-2xl border border-white/10 bg-[#101014]/90 p-10 backdrop-blur-md">
+          <div className="text-3xl text-violet-300">✦</div>
+          <h1 className="mt-4 text-2xl font-bold text-white">Profil bulunamadı</h1>
+          <p className="mt-2 text-sm text-zinc-400">
+            @{username} kullanıcı adına sahip bir profil yok.
           </p>
-        )}
+          {errorMsg && (
+            <p className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2 text-xs text-red-400">
+              {errorMsg}
+            </p>
+          )}
+          <Link
+            href="/explore"
+            className="mt-6 inline-flex rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+          >
+            Keşfet&apos;e Dön
+          </Link>
+        </div>
       </main>
     );
   }
@@ -365,327 +449,457 @@ function ProfileContent() {
   const hasSocialLinks =
     profile.instagram_url || profile.x_url || profile.github_url || profile.website_url;
 
-  const displayedProjects = activeTab === 'projects' ? projects : likedProjectsList;
-
   return (
-    <main className="mx-auto max-w-3xl space-y-8 px-4 py-12">
-      {/* Profil Kartı */}
-      <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex items-center gap-4">
-            {profile.avatar_url ? (
-              <img
-                src={profile.avatar_url}
-                alt={profile.display_name || profile.username}
-                className="h-20 w-20 rounded-full object-cover ring-2 ring-zinc-100"
-              />
-            ) : (
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-600 text-2xl font-bold text-white">
-                {(profile.display_name || profile.username).charAt(0).toUpperCase()}
+    <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white selection:bg-violet-500/30">
+      {/* Arka Plan */}
+      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+      <div className="pointer-events-none fixed -top-40 left-1/2 h-[420px] w-[750px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/10 to-cyan-500/15 blur-[130px]" />
+
+      <div className="relative z-10 mx-auto max-w-5xl space-y-8 px-6 py-10 md:py-14">
+        {/* Profil Üst Kartı (Banner + Avatar + İstatistikler) */}
+        <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#101014]/90 shadow-2xl backdrop-blur-sm">
+          {/* Kapak (Banner) */}
+          <div className="relative h-32 w-full bg-gradient-to-r from-violet-900/60 via-fuchsia-900/30 to-cyan-900/50 sm:h-40">
+            <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:28px_28px]" />
+          </div>
+
+          <div className="px-6 pb-7 sm:px-8">
+            <div className="-mt-12 flex flex-wrap items-end justify-between gap-4">
+              <div className="flex flex-wrap items-end gap-4">
+                {profile.avatar_url ? (
+                  <img
+                    src={profile.avatar_url}
+                    alt={profile.display_name || profile.username}
+                    className="h-24 w-24 rounded-2xl border-4 border-[#101014] object-cover shadow-xl sm:h-28 sm:w-28"
+                  />
+                ) : (
+                  <div className="flex h-24 w-24 items-center justify-center rounded-2xl border-4 border-[#101014] bg-gradient-to-br from-violet-600 to-fuchsia-600 text-3xl font-bold text-white shadow-xl sm:h-28 sm:w-28">
+                    {(profile.display_name || profile.username).charAt(0).toUpperCase()}
+                  </div>
+                )}
+
+                <div className="pb-1">
+                  <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                    {profile.display_name || profile.username}
+                  </h1>
+                  <p className="text-sm font-medium text-zinc-400">@{profile.username}</p>
+                </div>
+              </div>
+
+              {/* Aksiyon Butonları */}
+              <div className="flex flex-wrap items-center gap-2 pb-1">
+                <button
+                  type="button"
+                  onClick={handleShareProfile}
+                  className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:bg-white/[0.08]"
+                >
+                  {copiedProfile ? 'Kopyalandı ✓' : 'Paylaş'}
+                </button>
+
+                {isOwner ? (
+                  <>
+                    <Link
+                      href="/settings/profile"
+                      className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:bg-white/[0.08]"
+                    >
+                      Profili Düzenle
+                    </Link>
+                    <Link
+                      href="/projects/new"
+                      className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200"
+                    >
+                      + Proje Ekle
+                    </Link>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleToggleFollow}
+                    disabled={followLoading}
+                    className={`rounded-xl px-5 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                      isFollowing
+                        ? 'border border-white/15 bg-white/[0.05] text-zinc-200 hover:border-red-500/40 hover:text-red-300'
+                        : 'bg-white text-black hover:bg-zinc-200'
+                    }`}
+                  >
+                    {isFollowing ? 'Takip Ediliyor' : 'Takip Et'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Biyografi */}
+            <p className="mt-5 max-w-2xl text-sm leading-relaxed text-zinc-300">
+              {profile.bio || 'Henüz bir biyografi eklenmemiş.'}
+            </p>
+
+            {/* Sosyal Medya Linkleri */}
+            {hasSocialLinks && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {profile.github_url && (
+                  <a
+                    href={profile.github_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                  >
+                    GitHub ↗
+                  </a>
+                )}
+                {profile.x_url && (
+                  <a
+                    href={profile.x_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                  >
+                    X ↗
+                  </a>
+                )}
+                {profile.instagram_url && (
+                  <a
+                    href={profile.instagram_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                  >
+                    Instagram ↗
+                  </a>
+                )}
+                {profile.website_url && (
+                  <a
+                    href={profile.website_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-violet-400/40 hover:text-white"
+                  >
+                    Web Sitesi ↗
+                  </a>
+                )}
               </div>
             )}
 
-            <div>
-              <h1 className="text-2xl font-bold text-zinc-900">
-                {profile.display_name || profile.username}
-              </h1>
-              <p className="text-sm text-zinc-500">@{profile.username}</p>
-
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-600">
-                <span>
-                  <strong className="font-semibold text-zinc-900">{followersCount}</strong> Takipçi
-                </span>
-                <span>
-                  <strong className="font-semibold text-zinc-900">{followingCount}</strong> Takip
-                </span>
-                <span>
-                  <strong className="font-semibold text-zinc-900">{projects.length}</strong> Proje
-                </span>
-                <span>
-                  <strong className="font-semibold text-zinc-900">{totalReceivedLikes}</strong> Beğeni
-                </span>
+            {/* İstatistik Şeridi */}
+            <div className="mt-6 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-5 sm:grid-cols-4">
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-center">
+                <p className="text-xl font-bold text-white">{followersCount}</p>
+                <p className="text-[11px] text-zinc-500">Takipçi</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-center">
+                <p className="text-xl font-bold text-white">{followingCount}</p>
+                <p className="text-[11px] text-zinc-500">Takip</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-center">
+                <p className="text-xl font-bold text-white">{projects.length}</p>
+                <p className="text-[11px] text-zinc-500">Proje</p>
+              </div>
+              <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 text-center">
+                <p className="text-xl font-bold text-violet-300">{totalReceivedLikes}</p>
+                <p className="text-[11px] text-zinc-500">Toplam Beğeni</p>
               </div>
             </div>
           </div>
+        </section>
 
-          <div className="flex items-center gap-2">
-            {isOwner ? (
-              <>
-                <Link
-                  href="/projects/new"
-                  className="rounded-lg bg-zinc-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-zinc-800"
-                >
-                  + Proje Ekle
-                </Link>
-                <Link
-                  href="/settings/profile"
-                  className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
-                >
-                  Profili Düzenle
-                </Link>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={handleToggleFollow}
-                disabled={followLoading}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50 ${
-                  isFollowing
-                    ? 'border border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50'
-                    : 'bg-zinc-900 text-white hover:bg-zinc-800'
-                }`}
+        {/* Öne Çıkan Proje Vitrini (En çok beğeni alan) */}
+        {featuredProject && (
+          <section className="overflow-hidden rounded-2xl border border-violet-400/30 bg-gradient-to-br from-violet-950/30 via-[#101014] to-[#101014] p-1">
+            <div className="grid gap-0 overflow-hidden rounded-[14px] md:grid-cols-5">
+              <Link
+                href={`/projects/${featuredProject.id}`}
+                className="relative block overflow-hidden bg-[#191923] md:col-span-2"
               >
-                {isFollowing ? 'Takip Ediliyor' : 'Takip Et'}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <p className="mt-5 text-sm leading-relaxed text-zinc-700">
-          {profile.bio || 'Henüz bir biyografi eklenmemiş.'}
-        </p>
-
-        {hasSocialLinks && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            {profile.instagram_url && (
-              <a
-                href={profile.instagram_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
-              >
-                Instagram
-              </a>
-            )}
-            {profile.x_url && (
-              <a
-                href={profile.x_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
-              >
-                X
-              </a>
-            )}
-            {profile.github_url && (
-              <a
-                href={profile.github_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
-              >
-                GitHub
-              </a>
-            )}
-            {profile.website_url && (
-              <a
-                href={profile.website_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:bg-zinc-100"
-              >
-                Web Sitesi
-              </a>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Sekmeler: Projeler / Beğendiklerim */}
-      <section>
-        <div className="mb-5 flex items-center gap-6 border-b border-zinc-200">
-          <button
-            type="button"
-            onClick={() => setActiveTab('projects')}
-            className={`border-b-2 pb-3 text-sm font-semibold transition ${
-              activeTab === 'projects'
-                ? 'border-zinc-900 text-zinc-900'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            Projeler ({projects.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('liked')}
-            className={`border-b-2 pb-3 text-sm font-semibold transition ${
-              activeTab === 'liked'
-                ? 'border-zinc-900 text-zinc-900'
-                : 'border-transparent text-zinc-500 hover:text-zinc-800'
-            }`}
-          >
-            Beğendiklerim ({likedProjectsList.length})
-          </button>
-        </div>
-
-        {displayedProjects.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-zinc-300 bg-white p-10 text-center text-sm text-zinc-500">
-            {activeTab === 'projects' ? (
-              <>
-                Henüz paylaşılan bir proje yok.
-                {isOwner && (
-                  <div className="mt-3">
-                    <Link
-                      href="/projects/new"
-                      className="font-medium text-zinc-900 underline"
-                    >
-                      İlk AI projeni paylaş →
-                    </Link>
+                {featuredProject.image_url ? (
+                  <img
+                    src={featuredProject.image_url}
+                    alt={featuredProject.title}
+                    className="h-48 w-full object-cover transition duration-500 hover:scale-105 md:h-full"
+                  />
+                ) : (
+                  <div className="flex h-48 w-full items-center justify-center bg-gradient-to-br from-violet-950/60 to-cyan-950/40 text-3xl text-white/30 md:h-full">
+                    ✦
                   </div>
                 )}
-              </>
-            ) : (
-              <>Henüz beğenilen bir proje yok.</>
+              </Link>
+              <div className="flex flex-col justify-center p-6 md:col-span-3">
+                <span className="mb-2 inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-400/30 bg-violet-500/15 px-3 py-1 text-[11px] font-semibold text-violet-200">
+                  ★ Öne Çıkan Proje
+                </span>
+                <Link href={`/projects/${featuredProject.id}`}>
+                  <h2 className="text-xl font-bold text-white transition hover:text-violet-300 sm:text-2xl">
+                    {featuredProject.title}
+                  </h2>
+                </Link>
+                {featuredProject.description && (
+                  <p className="mt-2 line-clamp-2 text-sm text-zinc-400">
+                    {featuredProject.description}
+                  </p>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <Link
+                    href={`/projects/${featuredProject.id}`}
+                    className="rounded-xl bg-white px-4 py-2 text-xs font-semibold text-black transition hover:bg-zinc-200"
+                  >
+                    İncele →
+                  </Link>
+                  {featuredProject.project_url && (
+                    <a
+                      href={featuredProject.project_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-zinc-200 transition hover:border-white/25"
+                    >
+                      Canlı Demo ↗
+                    </a>
+                  )}
+                  <span className="ml-auto text-xs font-medium text-rose-400">
+                    ♥ {likesCountMap[featuredProject.id] || 0} beğeni
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Sekmeler + Sıralama */}
+        <section>
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-3">
+            <div className="flex flex-wrap items-center gap-5">
+              <button
+                type="button"
+                onClick={() => setActiveTab('projects')}
+                className={`border-b-2 pb-2 text-sm font-semibold transition ${
+                  activeTab === 'projects'
+                    ? 'border-violet-400 text-white'
+                    : 'border-transparent text-zinc-400 hover:text-white'
+                }`}
+              >
+                Projeler ({projects.length})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('liked')}
+                className={`border-b-2 pb-2 text-sm font-semibold transition ${
+                  activeTab === 'liked'
+                    ? 'border-violet-400 text-white'
+                    : 'border-transparent text-zinc-400 hover:text-white'
+                }`}
+              >
+                Beğendikleri ({likedProjectsList.length})
+              </button>
+
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('saved')}
+                  className={`border-b-2 pb-2 text-sm font-semibold transition ${
+                    activeTab === 'saved'
+                      ? 'border-violet-400 text-white'
+                      : 'border-transparent text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Kaydedilenler ({savedProjectsList.length})
+                </button>
+              )}
+            </div>
+
+            {displayedProjects.length > 1 && (
+              <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+                <button
+                  type="button"
+                  onClick={() => setSortBy('new')}
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                    sortBy === 'new'
+                      ? 'bg-white text-black'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  En Yeni
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSortBy('popular')}
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
+                    sortBy === 'popular'
+                      ? 'bg-white text-black'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Popüler
+                </button>
+              </div>
             )}
           </div>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2">
-            {displayedProjects.map((project) => {
-              const isLiked = likedIds.has(project.id);
-              const likeCount = likesCountMap[project.id] || 0;
-              const isSaved = bookmarkedIds.has(project.id);
-              const projectComments = commentsMap[project.id] || [];
-              const commentsOpen = openCommentsId === project.id;
 
-              return (
-                <article
-                  key={project.id}
-                  className="overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:shadow-md"
-                >
-                  {project.image_url && (
-                    <Link href={`/projects/${project.id}`} className="block overflow-hidden">
-                      <img
-                        src={project.image_url}
-                        alt={project.title}
-                        className="h-44 w-full object-cover transition duration-300 hover:scale-105"
-                      />
-                    </Link>
-                  )}
-                  <div className="p-5">
-                    {project.category && (
-                      <span className="inline-block rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-medium text-zinc-700">
-                        {project.category}
-                      </span>
-                    )}
-                    <Link href={`/projects/${project.id}`}>
-                      <h3 className="mt-2 text-base font-bold text-zinc-900 transition hover:text-blue-600">
-                        {project.title}
-                      </h3>
-                    </Link>
-                    {project.description && (
-                      <p className="mt-1.5 line-clamp-3 text-sm text-zinc-600">
-                        {project.description}
-                      </p>
-                    )}
-
-                    <div className="mt-3 flex items-center gap-3">
+          {displayedProjects.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-12 text-center text-sm text-zinc-400">
+              {activeTab === 'projects' && (
+                <>
+                  Henüz paylaşılan bir proje yok.
+                  {isOwner && (
+                    <div className="mt-3">
                       <Link
-                        href={`/projects/${project.id}`}
-                        className="text-xs font-semibold text-blue-600 hover:underline"
+                        href="/projects/new"
+                        className="font-semibold text-violet-300 underline underline-offset-4 hover:text-white"
                       >
-                        Detayları Gör →
+                        İlk AI projeni paylaş →
                       </Link>
+                    </div>
+                  )}
+                </>
+              )}
+              {activeTab === 'liked' && 'Henüz beğenilen bir proje yok.'}
+              {activeTab === 'saved' && 'Henüz kaydedilen bir proje yok.'}
+            </div>
+          ) : (
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {displayedProjects.map((project) => {
+                const isLiked = likedIds.has(project.id);
+                const likeCount = likesCountMap[project.id] || 0;
+                const isSaved = bookmarkedIds.has(project.id);
+                const projectComments = commentsMap[project.id] || [];
+                const commentsOpen = openCommentsId === project.id;
+
+                return (
+                  <article
+                    key={project.id}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101014]/90 backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-violet-400/40"
+                  >
+                    <div className="relative overflow-hidden bg-[#191923]">
+                      <Link href={`/projects/${project.id}`} className="block">
+                        {project.image_url ? (
+                          <img
+                            src={project.image_url}
+                            alt={project.title}
+                            loading="lazy"
+                            className="h-44 w-full object-cover transition duration-500 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-violet-950/60 to-cyan-950/40 text-3xl text-white/30">
+                            ✦
+                          </div>
+                        )}
+                      </Link>
+                      {project.category && (
+                        <span className="pointer-events-none absolute left-3 top-3 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur">
+                          {project.category}
+                        </span>
+                      )}
                       {project.project_url && (
                         <a
                           href={project.project_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-semibold text-zinc-700 hover:underline"
+                          className="absolute right-3 top-3 rounded-lg border border-white/15 bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur transition hover:bg-violet-600/80 group-hover:opacity-100"
                         >
-                          Dış Bağlantı ↗
+                          Demo ↗
                         </a>
                       )}
                     </div>
 
-                    {/* Etkileşim Çubuğu: Beğen, Yorum, Kaydet */}
-                    <div className="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3">
-                      <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleLike(project.id)}
-                          className={`flex items-center gap-1 text-xs font-medium transition ${
-                            isLiked ? 'text-red-600' : 'text-zinc-500 hover:text-zinc-900'
-                          }`}
-                        >
-                          <span>{isLiked ? '❤️' : '🤍'}</span>
-                          <span>{likeCount}</span>
-                        </button>
+                    <div className="flex flex-1 flex-col p-5">
+                      <Link href={`/projects/${project.id}`} className="block flex-1">
+                        <h3 className="truncate text-base font-bold text-white transition group-hover:text-violet-300">
+                          {project.title}
+                        </h3>
+                        {project.description && (
+                          <p className="mt-1.5 line-clamp-2 text-sm text-zinc-400">
+                            {project.description}
+                          </p>
+                        )}
+                      </Link>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenCommentsId(commentsOpen ? null : project.id)
-                          }
-                          className="flex items-center gap-1 text-xs font-medium text-zinc-500 transition hover:text-zinc-900"
-                        >
-                          <span>💬</span>
-                          <span>{projectComments.length}</span>
-                        </button>
-                      </div>
+                      <div className="mt-4 flex items-center justify-between border-t border-white/[0.07] pt-3">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleLike(project.id)}
+                            className={`flex items-center gap-1 text-xs font-medium transition ${
+                              isLiked ? 'text-rose-400' : 'text-zinc-400 hover:text-white'
+                            }`}
+                          >
+                            <span>{isLiked ? '♥' : '♡'}</span>
+                            <span>{likeCount}</span>
+                          </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleToggleBookmark(project.id)}
-                        className={`text-xs font-medium transition ${
-                          isSaved ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-900'
-                        }`}
-                      >
-                        {isSaved ? '🔖 Kaydedildi' : 'Kaydet'}
-                      </button>
-                    </div>
-
-                    {/* Yorum Alanı */}
-                    {commentsOpen && (
-                      <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3">
-                        <div className="max-h-40 space-y-2 overflow-y-auto">
-                          {projectComments.length === 0 ? (
-                            <p className="text-xs text-zinc-400">Henüz yorum yok.</p>
-                          ) : (
-                            projectComments.map((c) => (
-                              <div key={c.id} className="rounded-lg bg-zinc-50 px-3 py-2 text-xs">
-                                <span className="font-semibold text-zinc-900">
-                                  @{c.profiles?.username || 'kullanici'}
-                                </span>{' '}
-                                <span className="text-zinc-700">{c.content}</span>
-                              </div>
-                            ))
-                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenCommentsId(commentsOpen ? null : project.id)
+                            }
+                            className="flex items-center gap-1 text-xs font-medium text-zinc-400 transition hover:text-white"
+                          >
+                            <span>💬</span>
+                            <span>{projectComments.length}</span>
+                          </button>
                         </div>
 
-                        <form
-                          onSubmit={(e) => handleAddComment(project.id, e)}
-                          className="flex gap-2"
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBookmark(project.id)}
+                          className={`text-xs font-medium transition ${
+                            isSaved ? 'text-violet-300' : 'text-zinc-400 hover:text-white'
+                          }`}
                         >
-                          <input
-                            type="text"
-                            value={newCommentText[project.id] || ''}
-                            onChange={(e) =>
-                              setNewCommentText((prev) => ({
-                                ...prev,
-                                [project.id]: e.target.value,
-                              }))
-                            }
-                            placeholder="Yorum yaz..."
-                            className="flex-1 rounded-lg border border-zinc-300 px-2.5 py-1.5 text-xs text-zinc-900 outline-none focus:border-zinc-500"
-                          />
-                          <button
-                            type="submit"
-                            disabled={commentSubmitting === project.id}
-                            className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:opacity-50"
-                          >
-                            Gönder
-                          </button>
-                        </form>
+                          {isSaved ? 'Kaydedildi' : 'Kaydet'}
+                        </button>
                       </div>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                      {commentsOpen && (
+                        <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-3">
+                          <div className="max-h-36 space-y-1.5 overflow-y-auto">
+                            {projectComments.length === 0 ? (
+                              <p className="text-xs text-zinc-500">Henüz yorum yok.</p>
+                            ) : (
+                              projectComments.map((c) => (
+                                <div
+                                  key={c.id}
+                                  className="rounded-lg bg-white/[0.04] px-3 py-2 text-xs"
+                                >
+                                  <span className="font-semibold text-violet-300">
+                                    @{c.profiles?.username || 'kullanici'}
+                                  </span>{' '}
+                                  <span className="text-zinc-300">{c.content}</span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+
+                          <form
+                            onSubmit={(e) => handleAddComment(project.id, e)}
+                            className="flex gap-2"
+                          >
+                            <input
+                              type="text"
+                              value={newCommentText[project.id] || ''}
+                              onChange={(e) =>
+                                setNewCommentText((prev) => ({
+                                  ...prev,
+                                  [project.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Yorum yaz..."
+                              className="flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-white outline-none placeholder:text-zinc-500 focus:border-violet-400/50"
+                            />
+                            <button
+                              type="submit"
+                              disabled={commentSubmitting === project.id}
+                              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-black hover:bg-zinc-200 disabled:opacity-50"
+                            >
+                              Gönder
+                            </button>
+                          </form>
+                        </div>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
@@ -694,7 +908,7 @@ export default function ProfilePage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto max-w-3xl px-4 py-16 text-center text-zinc-500">
+        <main className="min-h-screen bg-[#050507] px-6 py-20 text-center text-sm text-zinc-500">
           Profil yükleniyor...
         </main>
       }
