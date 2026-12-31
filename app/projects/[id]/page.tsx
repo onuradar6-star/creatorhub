@@ -268,12 +268,15 @@ function ProjectDetailContent() {
 
   if (loading) {
     return (
-      <main className="mx-auto w-full max-w-4xl px-4 py-12">
-        <div className="animate-pulse space-y-6">
-          <div className="h-5 w-32 rounded bg-zinc-200" />
-          <div className="h-72 w-full rounded-2xl bg-zinc-200" />
-          <div className="h-8 w-2/3 rounded bg-zinc-200" />
-          <div className="h-24 w-full rounded bg-zinc-200" />
+      <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white">
+        <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+        <div className="relative z-10 mx-auto w-full max-w-4xl px-6 py-12">
+          <div className="animate-pulse space-y-6">
+            <div className="h-5 w-32 rounded bg-white/[0.07]" />
+            <div className="h-72 w-full rounded-2xl bg-white/[0.05]" />
+            <div className="h-8 w-2/3 rounded bg-white/[0.07]" />
+            <div className="h-24 w-full rounded-xl bg-white/[0.04]" />
+          </div>
         </div>
       </main>
     );
@@ -281,17 +284,21 @@ function ProjectDetailContent() {
 
   if (errorMsg || !project) {
     return (
-      <main className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center px-4 py-24 text-center">
-        <h1 className="text-2xl font-bold text-zinc-900">Proje bulunamadı</h1>
-        <p className="mt-2 text-sm text-zinc-500">
-          Bu proje silinmiş olabilir veya bağlantı hatalı.
-        </p>
-        <Link
-          href="/explore"
-          className="mt-6 rounded-lg bg-zinc-900 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800"
-        >
-          Keşfet&apos;e Dön
-        </Link>
+      <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#050507] px-6 py-24 text-center text-white">
+        <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+        <div className="relative z-10 rounded-2xl border border-white/10 bg-[#101014]/90 p-10 backdrop-blur-md">
+          <div className="text-3xl text-violet-300">✦</div>
+          <h1 className="mt-4 text-2xl font-bold text-white">Proje bulunamadı</h1>
+          <p className="mt-2 text-sm text-zinc-400">
+            Bu proje silinmiş olabilir veya bağlantı hatalı.
+          </p>
+          <Link
+            href="/explore"
+            className="mt-6 inline-flex rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
+          >
+            Keşfet&apos;e Dön
+          </Link>
+        </div>
       </main>
     );
   }
@@ -307,311 +314,320 @@ function ProjectDetailContent() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8">
-      {/* Üst Bar: Geri Dön + Sahip İşlemleri */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/explore"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-600 transition hover:text-zinc-900"
-        >
-          ← Keşfet&apos;e Dön
-        </Link>
+    <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white selection:bg-violet-500/30">
+      {/* Arka Plan Grid & Glow */}
+      <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
+      <div className="pointer-events-none fixed -top-40 left-1/2 h-[420px] w-[750px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/10 to-cyan-500/15 blur-[130px]" />
 
-        {isOwner && (
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/projects/${project.id}/edit`}
-              className="rounded-lg border border-zinc-200 bg-white px-3.5 py-1.5 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
-            >
-              Düzenle
-            </Link>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-              className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-1.5 text-sm font-medium text-red-600 transition hover:bg-red-100 disabled:opacity-50"
-            >
-              {deleting ? 'Siliniyor...' : 'Sil'}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Kapak Görseli */}
-      <div className="overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100">
-        {coverImage ? (
-          <img
-            src={coverImage}
-            alt={project.title}
-            className="max-h-[480px] w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-64 w-full items-center justify-center bg-gradient-to-br from-zinc-100 to-zinc-200 text-sm font-medium text-zinc-400">
-            Kapak görseli eklenmemiş
-          </div>
-        )}
-      </div>
-
-      {/* Başlık, Kategori ve Aksiyonlar */}
-      <div className="mt-6 flex flex-col gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          {project.category && (
-            <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-              {project.category}
-            </span>
-          )}
-          <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">
-            {project.title}
-          </h1>
-          <p className="text-xs text-zinc-500">{formattedDate}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleToggleLike}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-medium transition ${
-              isLiked
-                ? 'border-red-200 bg-red-50 text-red-600'
-                : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'
-            }`}
+      <div className="relative z-10 mx-auto w-full max-w-4xl px-6 py-10 md:py-14">
+        {/* Üst Bar: Geri Dön + Sahip İşlemleri */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/explore"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-400 transition hover:text-white"
           >
-            <span>{isLiked ? '❤️' : '🤍'}</span>
-            <span>{likesCount}</span>
-          </button>
+            ← Keşfet&apos;e Dön
+          </Link>
 
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
-          >
-            {copied ? 'Kopyalandı ✓' : 'Paylaş'}
-          </button>
-        </div>
-      </div>
-
-      {/* İçerik Alanı */}
-      <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
-        {/* Sol Sütun: Açıklama, AI Araçları, Etiketler */}
-        <div className="space-y-6 md:col-span-2">
-          <section>
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Proje Açıklaması
-            </h2>
-            <p className="whitespace-pre-line text-base leading-relaxed text-zinc-700">
-              {project.description || 'Bu proje için henüz detaylı açıklama eklenmemiş.'}
-            </p>
-          </section>
-
-          {aiToolsList.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-                Kullanılan AI Araçları
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {aiToolsList.map((tool) => (
-                  <span
-                    key={tool}
-                    className="rounded-lg bg-zinc-900 px-3 py-1 text-xs font-medium text-white"
-                  >
-                    {tool}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {tagsList.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-500">
-                Etiketler
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {tagsList.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-xs font-medium text-zinc-600"
-                  >
-                    #{tag}
-                  </span>
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-
-        {/* Sağ Sütun: Proje Sahibi ve Linkler */}
-        <aside className="space-y-4">
-          {owner && (
-            <Link
-              href={`/${owner.username}`}
-              className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-300 hover:bg-zinc-50"
-            >
-              {owner.avatar_url ? (
-                <img
-                  src={owner.avatar_url}
-                  alt={owner.username}
-                  className="h-11 w-11 rounded-full object-cover"
-                />
-              ) : (
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white">
-                  {owner.username.charAt(0).toUpperCase()}
-                </span>
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-zinc-900">
-                  {owner.username}
-                </p>
-                <p className="truncate text-xs text-zinc-500">
-                  @{owner.username}
-                </p>
-              </div>
-            </Link>
-          )}
-
-          {(project.demo_url || project.github_url) && (
-            <div className="space-y-2 rounded-xl border border-zinc-200 bg-white p-4">
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-                Bağlantılar
-              </h3>
-              {project.demo_url && (
-                <a
-                  href={project.demo_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-center text-sm font-medium text-white transition hover:bg-zinc-800"
-                >
-                  Canlı Demoyu Aç ↗
-                </a>
-              )}
-              {project.github_url && (
-                <a
-                  href={project.github_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block w-full rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-center text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
-                >
-                  GitHub Deposu ↗
-                </a>
-              )}
-            </div>
-          )}
-        </aside>
-      </div>
-
-      {/* Yorumlar Bölümü */}
-      <section className="mt-12 border-t border-zinc-200 pt-8">
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-zinc-900">
-            Yorumlar ({comments.length})
-          </h2>
-        </div>
-
-        {/* Yorum Yazma Formu */}
-        {currentUserId ? (
-          <form onSubmit={handleAddComment} className="mb-8 space-y-3">
-            <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              rows={3}
-              required
-              placeholder="Bu proje hakkında ne düşünüyorsun?"
-              className="w-full rounded-xl border border-zinc-200 bg-white p-3.5 text-sm text-zinc-900 shadow-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-900"
-            />
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={submittingComment || !commentText.trim()}
-                className="rounded-lg bg-zinc-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
+          {isOwner && (
+            <div className="flex items-center gap-2">
+              <Link
+                href={`/projects/${project.id}/edit`}
+                className="rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-sm font-medium text-zinc-200 backdrop-blur-sm transition hover:border-white/25 hover:bg-white/[0.08]"
               >
-                {submittingComment ? 'Gönderiliyor...' : 'Yorum Yap'}
+                Düzenle
+              </Link>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="rounded-xl border border-red-500/25 bg-red-500/10 px-3.5 py-1.5 text-sm font-medium text-red-400 transition hover:bg-red-500/20 disabled:opacity-50"
+              >
+                {deleting ? 'Siliniyor...' : 'Sil'}
               </button>
             </div>
-          </form>
-        ) : (
-          <div className="mb-8 rounded-xl border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
-            Yorum yapabilmek için{' '}
-            <Link
-              href="/auth"
-              className="font-semibold text-zinc-900 underline underline-offset-2 hover:text-blue-600"
-            >
-              giriş yapmalısın
-            </Link>
-            .
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Yorum Listesi */}
-        {comments.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-sm text-zinc-500">
-            Henüz yorum yapılmamış. İlk yorumu sen yaz!
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {comments.map((comment) => {
-              const author = comment.profiles;
-              const isCommentOwner = currentUserId === comment.user_id;
-              const commentDate = new Date(comment.created_at).toLocaleDateString(
-                'tr-TR',
-                {
+        {/* Kapak Görseli */}
+        <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101014]/90 shadow-2xl">
+          {coverImage ? (
+            <img
+              src={coverImage}
+              alt={project.title}
+              className="max-h-[480px] w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-64 w-full flex-col items-center justify-center bg-gradient-to-br from-violet-950/60 to-cyan-950/40 text-sm font-medium text-white/40">
+              <span className="mb-2 text-4xl text-white/30">✦</span>
+              <span>Kapak görseli eklenmemiş</span>
+            </div>
+          )}
+        </div>
+
+        {/* Başlık, Kategori ve Aksiyonlar */}
+        <div className="mt-7 flex flex-col gap-4 border-b border-white/[0.08] pb-7 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2.5">
+            {project.category && (
+              <span className="inline-block rounded-lg border border-violet-400/25 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-300">
+                {project.category}
+              </span>
+            )}
+            <h1 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+              {project.title}
+            </h1>
+            <p className="text-xs text-zinc-500">{formattedDate}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleLike}
+              className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium backdrop-blur-sm transition ${
+                isLiked
+                  ? 'border-rose-500/35 bg-rose-500/15 text-rose-400'
+                  : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25 hover:text-white'
+              }`}
+            >
+              <span>{isLiked ? '♥' : '♡'}</span>
+              <span>{likesCount}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-sm transition hover:border-white/25 hover:text-white"
+            >
+              {copied ? 'Kopyalandı ✓' : 'Paylaş'}
+            </button>
+          </div>
+        </div>
+
+        {/* İçerik Alanı */}
+        <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
+          {/* Sol Sütun: Açıklama, AI Araçları, Etiketler */}
+          <div className="space-y-6 md:col-span-2">
+            <section className="rounded-2xl border border-white/[0.07] bg-[#101014]/80 p-6 backdrop-blur-sm">
+              <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-violet-300">
+                Proje Açıklaması
+              </h2>
+              <p className="whitespace-pre-line text-sm leading-7 text-zinc-300 sm:text-base">
+                {project.description ||
+                  'Bu proje için henüz detaylı açıklama eklenmemiş.'}
+              </p>
+            </section>
+
+            {aiToolsList.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">
+                  Kullanılan AI Araçları
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {aiToolsList.map((tool) => (
+                    <span
+                      key={tool}
+                      className="rounded-lg border border-violet-400/20 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-200"
+                    >
+                      {tool}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {tagsList.length > 0 && (
+              <section>
+                <h2 className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">
+                  Etiketler
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  {tagsList.map((tag) => (
+                    <span
+                      key={tag}
+                      className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs font-medium text-zinc-400"
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* Sağ Sütun: Proje Sahibi ve Linkler */}
+          <aside className="space-y-4">
+            {owner && (
+              <Link
+                href={`/${owner.username}`}
+                className="group flex items-center gap-3 rounded-2xl border border-white/[0.08] bg-[#101014]/90 p-4 backdrop-blur-sm transition hover:border-violet-400/40"
+              >
+                {owner.avatar_url ? (
+                  <img
+                    src={owner.avatar_url}
+                    alt={owner.username}
+                    className="h-11 w-11 rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-sm font-bold text-violet-300">
+                    {owner.username.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white transition group-hover:text-violet-300">
+                    {owner.username}
+                  </p>
+                  <p className="truncate text-xs text-zinc-500">
+                    @{owner.username}
+                  </p>
+                </div>
+              </Link>
+            )}
+
+            {(project.demo_url || project.github_url) && (
+              <div className="space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#101014]/90 p-4 backdrop-blur-sm">
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-zinc-400">
+                  Bağlantılar
+                </h3>
+                {project.demo_url && (
+                  <a
+                    href={project.demo_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block w-full rounded-xl bg-white px-4 py-2.5 text-center text-sm font-semibold text-black transition hover:bg-zinc-200"
+                  >
+                    Canlı Demoyu Aç ↗
+                  </a>
+                )}
+                {project.github_url && (
+                  <a
+                    href={project.github_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-center text-sm font-medium text-zinc-200 transition hover:border-white/25 hover:bg-white/[0.08]"
+                  >
+                    GitHub Deposu ↗
+                  </a>
+                )}
+              </div>
+            )}
+          </aside>
+        </div>
+
+        {/* Yorumlar Bölümü */}
+        <section className="mt-12 border-t border-white/[0.08] pt-8">
+          <div className="mb-5 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-white">
+              Yorumlar ({comments.length})
+            </h2>
+          </div>
+
+          {/* Yorum Yazma Formu */}
+          {currentUserId ? (
+            <form onSubmit={handleAddComment} className="mb-8 space-y-3">
+              <textarea
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                rows={3}
+                required
+                placeholder="Bu proje hakkında ne düşünüyorsun?"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] p-4 text-sm text-white backdrop-blur-md outline-none transition placeholder:text-zinc-500 focus:border-violet-400/50 focus:bg-white/[0.06]"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={submittingComment || !commentText.trim()}
+                  className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50"
+                >
+                  {submittingComment ? 'Gönderiliyor...' : 'Yorum Yap'}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="mb-8 rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-zinc-400 backdrop-blur-sm">
+              Yorum yapabilmek için{' '}
+              <Link
+                href="/auth"
+                className="font-semibold text-violet-300 underline underline-offset-2 transition hover:text-white"
+              >
+                giriş yapmalısın
+              </Link>
+              .
+            </div>
+          )}
+
+          {/* Yorum Listesi */}
+          {comments.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-white/15 bg-white/[0.02] py-10 text-center text-sm text-zinc-500">
+              Henüz yorum yapılmamış. İlk yorumu sen yaz!
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {comments.map((comment) => {
+                const author = comment.profiles;
+                const isCommentOwner = currentUserId === comment.user_id;
+                const commentDate = new Date(
+                  comment.created_at
+                ).toLocaleDateString('tr-TR', {
                   day: 'numeric',
                   month: 'short',
                   year: 'numeric',
                   hour: '2-digit',
                   minute: '2-digit',
-                }
-              );
+                });
 
-              return (
-                <div
-                  key={comment.id}
-                  className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <Link
-                      href={author?.username ? `/${author.username}` : '#'}
-                      className="flex items-center gap-2.5"
-                    >
-                      {author?.avatar_url ? (
-                        <img
-                          src={author.avatar_url}
-                          alt={author.username}
-                          className="h-8 w-8 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-200 text-xs font-bold text-zinc-700">
-                          {(author?.username || '?').charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                      <div>
-                        <p className="text-sm font-semibold text-zinc-900 hover:text-blue-600">
-                          {author?.username || 'Kullanıcı'}
-                        </p>
-                        <p className="text-xs text-zinc-500">{commentDate}</p>
-                      </div>
-                    </Link>
-
-                    {isCommentOwner && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteComment(comment.id)}
-                        disabled={deletingCommentId === comment.id}
-                        className="text-xs font-medium text-red-500 transition hover:text-red-700 disabled:opacity-50"
+                return (
+                  <div
+                    key={comment.id}
+                    className="rounded-2xl border border-white/[0.08] bg-[#101014]/90 p-5 backdrop-blur-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <Link
+                        href={author?.username ? `/${author.username}` : '#'}
+                        className="group flex items-center gap-2.5"
                       >
-                        {deletingCommentId === comment.id ? 'Siliniyor...' : 'Sil'}
-                      </button>
-                    )}
-                  </div>
+                        {author?.avatar_url ? (
+                          <img
+                            src={author.avatar_url}
+                            alt={author.username}
+                            className="h-8 w-8 rounded-full object-cover"
+                          />
+                        ) : (
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-500/20 text-xs font-bold text-violet-300">
+                            {(author?.username || '?').charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                        <div>
+                          <p className="text-sm font-semibold text-white transition group-hover:text-violet-300">
+                            {author?.username || 'Kullanıcı'}
+                          </p>
+                          <p className="text-xs text-zinc-500">{commentDate}</p>
+                        </div>
+                      </Link>
 
-                  <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-700">
-                    {comment.content}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+                      {isCommentOwner && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(comment.id)}
+                          disabled={deletingCommentId === comment.id}
+                          className="text-xs font-medium text-red-400 transition hover:text-red-300 disabled:opacity-50"
+                        >
+                          {deletingCommentId === comment.id
+                            ? 'Siliniyor...'
+                            : 'Sil'}
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-zinc-300">
+                      {comment.content}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
@@ -620,7 +636,7 @@ export default function ProjectDetailPage() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto w-full max-w-4xl px-4 py-12 text-center text-zinc-500">
+        <main className="min-h-screen bg-[#050507] px-6 py-20 text-center text-sm text-zinc-500">
           Yükleniyor...
         </main>
       }
