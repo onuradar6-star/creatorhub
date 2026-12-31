@@ -58,7 +58,6 @@ function ExploreContent() {
   );
   const [loading, setLoading] = useState(true);
 
-  // Klavye kısayolu: "/" ile aramaya odaklan, "Escape" ile temizle
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
@@ -68,7 +67,10 @@ function ExploreContent() {
       if (e.key === '/' && !isInputFocused) {
         e.preventDefault();
         searchInputRef.current?.focus();
-      } else if (e.key === 'Escape' && document.activeElement === searchInputRef.current) {
+      } else if (
+        e.key === 'Escape' &&
+        document.activeElement === searchInputRef.current
+      ) {
         searchInputRef.current?.blur();
       }
     }
@@ -77,7 +79,6 @@ function ExploreContent() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Filtreleri URL'de tut (paylaşılabilir & yenilemede kaybolmaz)
   useEffect(() => {
     const params = new URLSearchParams();
     if (selectedCategory !== 'Tümü') params.set('category', selectedCategory);
@@ -133,7 +134,6 @@ function ExploreContent() {
     loadExploreData();
   }, []);
 
-  // Projelerden en çok kullanılan ilk 8 AI aracını otomatik çıkar
   const popularTools = useMemo(() => {
     const toolCounts: Record<string, number> = {};
     projects.forEach((p) => {
@@ -248,12 +248,10 @@ function ExploreContent() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white selection:bg-violet-500/30">
-      {/* Arka Plan Grid ve Glow */}
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
       <div className="pointer-events-none fixed -top-40 left-1/2 h-[420px] w-[750px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/10 to-cyan-500/15 blur-[130px]" />
 
       <div className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 py-12 md:py-16">
-        {/* Üst Başlık */}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300">
@@ -275,7 +273,6 @@ function ExploreContent() {
           </Link>
         </div>
 
-        {/* Arama Çubuğu */}
         <div className="relative">
           <input
             ref={searchInputRef}
@@ -301,7 +298,6 @@ function ExploreContent() {
           )}
         </div>
 
-        {/* Sıralama ve Kategori Filtreleri */}
         <div className="space-y-4 border-b border-white/[0.08] pb-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap gap-2">
@@ -347,7 +343,6 @@ function ExploreContent() {
             </div>
           </div>
 
-          {/* Popüler AI Araçları Hızlı Filtre Şeridi */}
           {popularTools.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
@@ -373,7 +368,6 @@ function ExploreContent() {
           )}
         </div>
 
-        {/* Sonuç Sayısı & Temizle */}
         {!loading && (
           <div className="flex items-center justify-between text-xs text-zinc-400">
             <span>
@@ -386,4 +380,183 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="font-medium text-
+                className="font-medium text-violet-300 transition hover:text-violet-200"
+              >
+                Filtreleri Temizle
+              </button>
+            )}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3, 4, 5, 6].map((item) => (
+              <div
+                key={item}
+                className="animate-pulse overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.02]"
+              >
+                <div className="h-44 w-full bg-white/[0.05]" />
+                <div className="space-y-3 p-5">
+                  <div className="h-4 w-1/3 rounded bg-white/[0.07]" />
+                  <div className="h-4 w-2/3 rounded bg-white/[0.07]" />
+                  <div className="h-3 w-full rounded bg-white/[0.05]" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filteredAndSorted.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-12 text-center backdrop-blur-sm">
+            <p className="text-sm text-zinc-400">
+              {searchQuery || selectedTool
+                ? 'Aramana veya seçili filtrelere uygun proje bulunamadı.'
+                : 'Bu kategoride henüz proje paylaşılmamış.'}
+            </p>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="rounded-lg border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/10"
+              >
+                Tüm Projeleri Göster
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredAndSorted.map((project) => {
+              const isLiked = likedIds.has(project.id);
+              const likeCount = likesCountMap[project.id] || 0;
+              const author = project.profiles;
+              const tools = project.ai_tools?.filter(Boolean) ?? [];
+
+              return (
+                <article
+                  key={project.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-[#101014]/90 backdrop-blur-sm transition duration-300 hover:-translate-y-1.5 hover:border-violet-400/40 hover:bg-[#14141b]"
+                >
+                  <div className="relative overflow-hidden bg-[#191923]">
+                    <Link href={`/projects/${project.id}`} className="block">
+                      {project.image_url ? (
+                        <img
+                          src={project.image_url}
+                          alt={project.title}
+                          loading="lazy"
+                          className="h-44 w-full object-cover transition duration-500 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-44 w-full items-center justify-center bg-gradient-to-br from-violet-950/60 to-cyan-950/40 text-xs text-white/40">
+                          <span className="text-3xl text-white/30">✦</span>
+                        </div>
+                      )}
+                    </Link>
+
+                    {project.category && (
+                      <span className="pointer-events-none absolute left-3 top-3 rounded-lg border border-white/10 bg-black/60 px-2.5 py-1 text-[11px] font-medium text-white/85 backdrop-blur">
+                        {project.category}
+                      </span>
+                    )}
+
+                    {project.project_url && (
+                      <a
+                        href={project.project_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="absolute right-3 top-3 rounded-lg border border-white/15 bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur transition hover:border-violet-400/50 hover:bg-violet-600/80 group-hover:opacity-100"
+                      >
+                        Demo ↗
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="block flex-1"
+                    >
+                      <h2 className="truncate text-base font-semibold text-white transition group-hover:text-violet-300">
+                        {project.title}
+                      </h2>
+
+                      {project.description && (
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-zinc-400">
+                          {project.description}
+                        </p>
+                      )}
+
+                      {tools.length > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {tools.slice(0, 2).map((tool) => (
+                            <span
+                              key={tool}
+                              className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-300"
+                            >
+                              {tool}
+                            </span>
+                          ))}
+                          {tools.length > 2 && (
+                            <span className="rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-500">
+                              +{tools.length - 2}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </Link>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4">
+                      <Link
+                        href={author?.username ? `/${author.username}` : '#'}
+                        className="flex min-w-0 items-center gap-2 text-xs text-zinc-400 transition hover:text-white"
+                      >
+                        {author?.avatar_url ? (
+                          <img
+                            src={author.avatar_url}
+                            alt={author.username}
+                            className="h-6 w-6 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-[10px] font-bold text-violet-300">
+                            {(author?.username || '?').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <span className="truncate font-medium">
+                          @{author?.username || 'kullanici'}
+                        </span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleLike(project.id)}
+                        className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                          isLiked
+                            ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+                            : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
+                        }`}
+                      >
+                        <span>{isLiked ? '♥' : '♡'}</span>
+                        <span>{likeCount}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="min-h-screen bg-[#050507] px-6 py-20 text-center text-sm text-zinc-500">
+          Keşfet akışı yükleniyor...
+        </main>
+      }
+    >
+      <ExploreContent />
+    </Suspense>
+  );
+}
