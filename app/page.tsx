@@ -2,256 +2,136 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import type { User } from '@supabase/supabase-js';
 
-export default function EditProfilePage() {
-  const router = useRouter();
-
-  const [userId, setUserId] = useState<string | null>(null);
-  const [username, setUsername] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [bio, setBio] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+export default function HomePage() {
+  const [user, setUser] = useState<User | null>(null);
 
   useEffect(() => {
-    async function loadCurrentProfile() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+    supabase.auth.getUser().then(({ data }) => {
+      setUser(data.user);
+    });
 
-      if (!user) {
-        router.push('/');
-        return;
-      }
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
 
-      setUserId(user.id);
-
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('username, display_name, bio, avatar_url')
-        .eq('id', user.id)
-        .single();
-
-      if (error) {
-        setMessage({ type: 'error', text: `Profil yüklenemedi: ${error.message}` });
-      } else if (data) {
-        setUsername(data.username || '');
-        setDisplayName(data.display_name || '');
-        setBio(data.bio || '');
-        setAvatarUrl(data.avatar_url || '');
-      }
-
-      setLoading(false);
-    }
-
-    loadCurrentProfile();
-  }, [router]);
-
-  async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !userId) return;
-
-    // Boyut ve tip kontrolü (maks. 2MB)
-    if (!file.type.startsWith('image/')) {
-      setMessage({ type: 'error', text: 'Lütfen geçerli bir görsel dosyası seç.' });
-      return;
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      setMessage({ type: 'error', text: 'Dosya boyutu en fazla 2 MB olabilir.' });
-      return;
-    }
-
-    setUploading(true);
-    setMessage(null);
-
-    try {
-      const fileExt = file.name.split('.').pop()?.toLowerCase() || 'jpg';
-      const filePath = `${userId}/avatar-${Date.now()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const {
-        data: { publicUrl },
-      } = supabase.storage.from('avatars').getPublicUrl(filePath);
-
-      setAvatarUrl(publicUrl);
-
-      // Anında profil tablosuna da kaydet
-      const { error: updateError } = await supabase
-        .from('profiles')
-        .update({ avatar_url: publicUrl })
-        .eq('id', userId);
-
-      if (updateError) throw updateError;
-
-      setMessage({ type: 'success', text: 'Profil fotoğrafın yüklendi ve kaydedildi!' });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Bilinmeyen bir hata oluştu.';
-      setMessage({ type: 'error', text: `Fotoğraf yüklenemedi: ${msg}` });
-    } finally {
-      setUploading(false);
-      e.target.value = '';
-    }
-  }
-
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!userId) return;
-
-    setSaving(true);
-    setMessage(null);
-
-    const cleanedUsername = username.trim().toLowerCase();
-
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        username: cleanedUsername,
-        display_name: displayName.trim(),
-        bio: bio.trim(),
-        avatar_url: avatarUrl.trim() || null,
-      })
-      .eq('id', userId);
-
-    setSaving(false);
-
-    if (error) {
-      setMessage({ type: 'error', text: `Kaydedilemedi: ${error.message}` });
-      return;
-    }
-
-    setUsername(cleanedUsername);
-    setMessage({ type: 'success', text: 'Profilin başarıyla güncellendi!' });
-  }
-
-  if (loading) {
-    return (
-      <main className="mx-auto max-w-xl px-4 py-12 text-center text-zinc-500">
-        Profil bilgileri yükleniyor...
-      </main>
-    );
-  }
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
 
   return (
-    <main className="mx-auto max-w-xl px-4 py-12">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-zinc-900">Profili Düzenle</h1>
-        {username && (
+    <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white selection:bg-violet-500/30">
+      {/* Arka Plan Grid Deseni */}
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#ffffff0a_1px,transparent_1px),linear-gradient(to_bottom,#ffffff0a_1px,transparent_1px)] bg-[size:44px_44px]" />
+
+      {/* Yumuşak Işık (Glow) Efektleri */}
+      <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/25 via-fuchsia-500/15 to-cyan-500/20 blur-[120px]" />
+      <div className="pointer-events-none absolute bottom-0 right-0 h-[350px] w-[350px] rounded-full bg-cyan-500/10 blur-[100px]" />
+
+      {/* Hero Bölümü */}
+      <section className="relative z-10 mx-auto flex max-w-6xl flex-col items-center px-6 pt-28 pb-20 text-center md:pt-36">
+        {/* Üst Rozet */}
+        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-sm text-zinc-300 backdrop-blur-md">
+          <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+          <span>AI Üreticileri İçin Yeni Nesil Portföy Platformu</span>
+        </div>
+
+        {/* Ana Başlık */}
+        <h1 className="max-w-4xl text-5xl font-bold tracking-tight text-white md:text-7xl md:leading-[1.1]">
+          AI Projelerini{' '}
+          <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400 bg-clip-text text-transparent">
+            Sergile, Keşfet
+          </span>{' '}
+          ve Büyü.
+        </h1>
+
+        {/* Alt Açıklama */}
+        <p className="mt-6 max-w-2xl text-lg text-zinc-400 md:text-xl">
+          Yapay zeka projelerini, demolarını ve geliştirme süreçlerini tek bir
+          modern portföyde topla. Diğer üreticilerden ilham al ve toplulukla
+          etkileşime geç.
+        </p>
+
+        {/* Aksiyon Butonları */}
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
           <Link
-            href={`/${username}`}
-            className="text-sm font-medium text-zinc-600 hover:text-zinc-900"
+            href="/explore"
+            className="group inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-semibold text-zinc-950 transition-all hover:scale-[1.02] hover:bg-zinc-200"
           >
-            ← Profile Dön
+            <span>Projeleri Keşfet</span>
+            <span className="transition-transform group-hover:translate-x-1">→</span>
           </Link>
-        )}
-      </div>
 
-      <form
-        onSubmit={handleSave}
-        className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
-      >
-        {/* Profil Fotoğrafı Önizleme + Yükleme */}
-        <div className="flex items-center gap-4">
-          {avatarUrl ? (
-            <img
-              src={avatarUrl}
-              alt="Profil fotoğrafı"
-              className="h-20 w-20 rounded-full object-cover ring-2 ring-zinc-100"
-            />
-          ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-200 text-2xl font-bold text-zinc-600">
-              {(displayName || username || '?').charAt(0).toUpperCase()}
+          <Link
+            href={user ? '/projects/new' : '/auth'}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:border-white/30 hover:bg-white/10"
+          >
+            {user ? '+ Yeni Proje Ekle' : 'Ücretsiz Başla'}
+          </Link>
+        </div>
+
+        {/* Hızlı Önizleme / Vurgu Alanı */}
+        <div className="mt-16 grid w-full max-w-5xl grid-cols-1 gap-5 text-left md:grid-cols-3">
+          {/* Kart 1 */}
+          <div className="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-md transition-all hover:-translate-y-1 hover:border-violet-500/40 hover:bg-white/[0.06]">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-violet-500/15 text-xl text-violet-400 ring-1 ring-violet-500/30">
+              ⚡
             </div>
-          )}
+            <h3 className="text-lg font-semibold text-white">Hızlı Portföy</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+              Projelerini görseller, açıklamalar ve canlı linklerle dakikalar
+              içinde profesyonel bir vitrine dönüştür.
+            </p>
+          </div>
 
-          <div>
-            <label className="inline-block cursor-pointer rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50">
-              {uploading ? 'Yükleniyor...' : 'Fotoğraf Seç'}
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleAvatarUpload}
-                disabled={uploading}
-                className="hidden"
-              />
-            </label>
-            <p className="mt-1 text-xs text-zinc-500">JPG, PNG veya WebP (maks. 2 MB)</p>
+          {/* Kart 2 */}
+          <div className="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-md transition-all hover:-translate-y-1 hover:border-cyan-500/40 hover:bg-white/[0.06]">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-cyan-500/15 text-xl text-cyan-400 ring-1 ring-cyan-500/30">
+              🌐
+            </div>
+            <h3 className="text-lg font-semibold text-white">Keşfet ve İlham Al</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+              Topluluktaki diğer geliştiricilerin yayınladığı yenilikçi yapay
+              zeka araçlarını ve deneylerini incele.
+            </p>
+          </div>
+
+          {/* Kart 3 */}
+          <div className="group rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-md transition-all hover:-translate-y-1 hover:border-fuchsia-500/40 hover:bg-white/[0.06]">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-fuchsia-500/15 text-xl text-fuchsia-400 ring-1 ring-fuchsia-500/30">
+              🚀
+            </div>
+            <h3 className="text-lg font-semibold text-white">Büyü ve Paylaş</h3>
+            <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+              Kendi profil bağlantını paylaş, geri bildirim topla ve AI
+              üreticileri arasında öne çık.
+            </p>
           </div>
         </div>
+      </section>
 
-        <div>
-          <label className="mb-1 block text-sm font-medium text-zinc-700">
-            Kullanıcı Adı
-          </label>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            required
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
-            placeholder="ornek_kullanici"
-          />
-          <p className="mt-1 text-xs text-zinc-500">
-            Profil linkin: localhost:3000/{username || '...'}
-          </p>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-zinc-700">
-            Görünen Ad
-          </label>
-          <input
-            type="text"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
-            placeholder="Adın Soyadın"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-medium text-zinc-700">
-            Biyografi
-          </label>
-          <textarea
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            rows={4}
-            className="w-full rounded-lg border border-zinc-300 px-3 py-2 text-zinc-900 outline-none focus:border-zinc-500"
-            placeholder="Kendinden kısaca bahset..."
-          />
-        </div>
-
-        {message && (
-          <p
-            className={`rounded-lg px-4 py-2 text-sm ${
-              message.type === 'success'
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-red-50 text-red-600'
-            }`}
+      {/* Alt Çağrı (CTA) Bölümü */}
+      <section className="relative z-10 mx-auto max-w-5xl px-6 pb-24">
+        <div className="flex flex-col items-center justify-between gap-6 rounded-3xl border border-white/10 bg-gradient-to-r from-violet-950/40 via-zinc-900/60 to-cyan-950/40 p-8 text-center backdrop-blur-md md:flex-row md:p-12 md:text-left">
+          <div>
+            <h2 className="text-2xl font-bold text-white md:text-3xl">
+              İlk AI projeni sergilemeye hazır mısın?
+            </h2>
+            <p className="mt-2 text-sm text-zinc-400 md:text-base">
+              Hemen hesabını oluştur ve üreticiler topluluğundaki yerini al.
+            </p>
+          </div>
+          <Link
+            href={user ? '/projects/new' : '/auth'}
+            className="shrink-0 rounded-xl bg-gradient-to-r from-violet-600 to-cyan-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition-all hover:opacity-90"
           >
-            {message.text}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          disabled={saving || uploading}
-          className="w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-zinc-800 disabled:opacity-50"
-        >
-          {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
-        </button>
-      </form>
+            {user ? 'Proje Oluştur' : 'Şimdi Katıl'}
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }
