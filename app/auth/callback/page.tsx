@@ -9,6 +9,27 @@ export default function AuthCallbackPage() {
   const [status, setStatus] = useState('Giriş yapılıyor, lütfen bekle...');
 
   useEffect(() => {
+    const redirectAfterLogin = async (userId: string) => {
+      try {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('username')
+          .eq('id', userId)
+          .maybeSingle();
+
+        const needsUsername =
+          !profile?.username || profile.username.startsWith('creator_');
+
+        if (needsUsername) {
+          router.replace('/settings/profile');
+        } else {
+          router.replace('/');
+        }
+      } catch {
+        router.replace('/');
+      }
+    };
+
     const finishLogin = async () => {
       const hash = window.location.hash;
 
@@ -19,7 +40,7 @@ export default function AuthCallbackPage() {
         const refresh_token = params.get('refresh_token');
 
         if (access_token && refresh_token) {
-          const { error } = await supabase.auth.setSession({
+          const { data, error } = await supabase.auth.setSession({
             access_token,
             refresh_token,
           });
@@ -29,7 +50,11 @@ export default function AuthCallbackPage() {
             return;
           }
 
-          router.replace('/');
+          if (data.session?.user?.id) {
+            await redirectAfterLogin(data.session.user.id);
+          } else {
+            router.replace('/');
+          }
           return;
         }
       }
@@ -38,19 +63,27 @@ export default function AuthCallbackPage() {
       const url = new URL(window.location.href);
       const code = url.searchParams.get('code');
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        const { data, error } = await supabase.auth.exchangeCodeForSession(code);
         if (error) {
           setStatus(`Kod hatası: ${error.message}`);
           return;
         }
-        router.replace('/');
+
+        if (data.session?.user?.id) {
+          await redirectAfterLogin(data.session.user.id);
+        } else {
+          router.replace('/');
+        }
         return;
       }
 
-      // 3. Zaten aktif oturum varsa ana sayfaya git
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session) {
-        router.replace('/');
+      // 3. Zaten aktif oturum varsa kontrol et ve yönlendir
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.user?.id) {
+        await redirectAfterLogin(session.user.id);
       } else {
         setStatus('Oturum bulunamadı. Lütfen tekrar giriş yap.');
       }
@@ -60,7 +93,7 @@ export default function AuthCallbackPage() {
   }, [router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0b0d12] text-white p-6 text-center">
+    <div className="flex min-h-screen items-center justify-center bg-[#0b0d12] p-6 text-center text-white">
       <p className="text-gray-300">{status}</p>
     </div>
   );
