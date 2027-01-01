@@ -44,6 +44,7 @@ export default function FeedPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTool, setSelectedTool] = useState<string | null>(null);
   const [likingId, setLikingId] = useState<string | null>(null);
+  const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadFeed() {
@@ -207,6 +208,57 @@ export default function FeedPage() {
     setLikingId(null);
   }
 
+  async function handleQuickFollow(targetUserId: string) {
+    if (!currentUserId) {
+      alert('Takip etmek için lütfen önce giriş yap.');
+      return;
+    }
+    if (togglingFollowId === targetUserId) return;
+
+    setTogglingFollowId(targetUserId);
+    const alreadyFollowing = followingIds.includes(targetUserId);
+
+    if (alreadyFollowing) {
+      const { error } = await supabase
+        .from('follows')
+        .delete()
+        .eq('follower_id', currentUserId)
+        .eq('following_id', targetUserId);
+      if (!error) {
+        setFollowingIds((prev) => prev.filter((id) => id !== targetUserId));
+      }
+    } else {
+      const { error } = await supabase.from('follows').insert({
+        follower_id: currentUserId,
+        following_id: targetUserId,
+      });
+      if (!error) {
+        setFollowingIds((prev) => [...prev, targetUserId]);
+      }
+    }
+
+    setTogglingFollowId(null);
+  }
+
+  // Önerilen üreticiler (Kimi Takip Etmeli?)
+  const suggestedCreators = useMemo(() => {
+    const map = new Map<string, { profile: Profile; projectCount: number }>();
+    projects.forEach((p) => {
+      if (!p.author || !p.author.username) return;
+      if (currentUserId && p.author.id === currentUserId) return;
+      const existing = map.get(p.author.id);
+      if (existing) {
+        existing.projectCount += 1;
+      } else {
+        map.set(p.author.id, { profile: p.author, projectCount: 1 });
+      }
+    });
+    return Array.from(map.values())
+      .filter((item) => !followingIds.includes(item.profile.id))
+      .sort((a, b) => b.projectCount - a.projectCount)
+      .slice(0, 4);
+  }, [projects, currentUserId, followingIds]);
+
   // Popüler AI araçlarını hesapla
   const popularTools = useMemo(() => {
     const counts = new Map<string, number>();
@@ -341,7 +393,7 @@ export default function FeedPage() {
 
               <Link
                 href="/projects/new"
-                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.98]"
               >
                 <span>+</span>
                 <span>Proje Paylaş</span>
@@ -401,7 +453,7 @@ export default function FeedPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                  className={`rounded-xl px-4 py-2 text-sm font-medium transition active:scale-95 ${
                     activeTab === tab.id
                       ? 'bg-white/12 text-white'
                       : 'text-zinc-400 hover:text-white'
@@ -468,7 +520,7 @@ export default function FeedPage() {
               </p>
               <p className="mt-1 text-sm text-zinc-400">
                 {activeTab === 'following'
-                  ? 'En Yeni sekmesine geçip yeni üreticiler keşfedebilirsin.'
+                  ? 'Sağdaki "Kimi Takip Etmeli?" kutusundan üretici takip edebilirsin.'
                   : 'Arama kelimesini veya seçili AI aracını temizlemeyi dene.'}
               </p>
             </div>
@@ -519,7 +571,11 @@ export default function FeedPage() {
 
                 {/* Kart İçeriği */}
                 <div className="px-5 pb-4">
-                  <h2 className="text-lg font-bold text-white">{project.title}</h2>
+                  <Link href={`/projects/${project.id}`}>
+                    <h2 className="text-lg font-bold text-white transition hover:text-emerald-300">
+                      {project.title}
+                    </h2>
+                  </Link>
                   {project.description && (
                     <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
                       {project.description}
@@ -544,13 +600,15 @@ export default function FeedPage() {
 
                 {/* Kapak Görseli */}
                 {project.image_url && (
-                  <div className="px-5 pb-4">
-                    <img
-                      src={project.image_url}
-                      alt={project.title}
-                      className="max-h-96 w-full rounded-xl border border-white/10 object-cover"
-                    />
-                  </div>
+                  <Link href={`/projects/${project.id}`} className="block px-5 pb-4">
+                    <div className="overflow-hidden rounded-xl border border-white/10">
+                      <img
+                        src={project.image_url}
+                        alt={project.title}
+                        className="max-h-96 w-full object-cover transition duration-300 hover:scale-[1.02]"
+                      />
+                    </div>
+                  </Link>
                 )}
 
                 {/* Kart Altı: Etkileşim Çubuğu */}
@@ -559,7 +617,7 @@ export default function FeedPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleLike(project)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
                         project.isLikedByMe
                           ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                           : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
@@ -571,7 +629,7 @@ export default function FeedPage() {
 
                     <Link
                       href={`/projects/${project.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
                     >
                       <span>💬</span>
                       <span>{project.commentsCount}</span>
@@ -605,7 +663,7 @@ export default function FeedPage() {
             ))}
         </main>
 
-        {/* 3. SAĞ SÜTUN: Arama, Popüler Araçlar & Aktif Tartışmalar */}
+        {/* 3. SAĞ SÜTUN: Arama, Kimi Takip Etmeli?, Popüler Araçlar & Aktif Tartışmalar */}
         <aside className="space-y-5 lg:col-span-3">
           <div className="sticky top-6 space-y-5">
             {/* Arama */}
@@ -618,6 +676,57 @@ export default function FeedPage() {
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60"
               />
             </div>
+
+            {/* Kimi Takip Etmeli? */}
+            {suggestedCreators.length > 0 && (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
+                <h3 className="mb-3.5 text-sm font-semibold text-white">
+                  Kimi Takip Etmeli?
+                </h3>
+                <div className="space-y-3">
+                  {suggestedCreators.map(({ profile, projectCount }) => (
+                    <div
+                      key={profile.id}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <Link
+                        href={`/${profile.username}`}
+                        className="flex min-w-0 items-center gap-2.5"
+                      >
+                        {profile.avatar_url ? (
+                          <img
+                            src={profile.avatar_url}
+                            alt={profile.username || 'creator'}
+                            className="h-9 w-9 shrink-0 rounded-full border border-white/15 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
+                            {(profile.username || 'C').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-white hover:underline">
+                            {profile.full_name || profile.username}
+                          </p>
+                          <p className="truncate text-[11px] text-zinc-500">
+                            @{profile.username} · {projectCount} proje
+                          </p>
+                        </div>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFollow(profile.id)}
+                        disabled={togglingFollowId === profile.id}
+                        className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-200 active:scale-95 disabled:opacity-50"
+                      >
+                        Takip Et
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Popüler AI Araçları */}
             {popularTools.length > 0 && (
@@ -633,7 +742,7 @@ export default function FeedPage() {
                       onClick={() =>
                         setSelectedTool(selectedTool === tool ? null : tool)
                       }
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
                         selectedTool === tool
                           ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                           : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
