@@ -77,6 +77,7 @@ export default function EditProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [message, setMessage] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -239,6 +240,13 @@ export default function EditProfilePage() {
     });
   }
 
+  async function handleLogout() {
+    setLoggingOut(true);
+    await supabase.auth.signOut();
+    router.push('/explore');
+    router.refresh();
+  }
+
   if (loading) {
     return (
       <main className="relative min-h-screen overflow-hidden bg-[#050507] text-white">
@@ -256,7 +264,7 @@ export default function EditProfilePage() {
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
       <div className="pointer-events-none fixed -top-40 left-1/2 h-[420px] w-[750px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/10 to-cyan-500/15 blur-[130px]" />
 
-      <div className="relative z-10 mx-auto max-w-2xl px-6 py-10 md:py-14">
+      <div className="relative z-10 mx-auto max-w-2xl px-4 pt-8 pb-24 sm:px-6 md:py-14">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
             {username && (
@@ -278,7 +286,7 @@ export default function EditProfilePage() {
 
         <form
           onSubmit={handleSave}
-          className="space-y-6 rounded-3xl border border-white/[0.08] bg-[#101014]/90 p-6 shadow-2xl backdrop-blur-sm sm:p-8"
+          className="space-y-6 rounded-3xl border border-white/[0.08] bg-[#101014]/90 p-5 shadow-2xl backdrop-blur-sm sm:p-8"
         >
           {/* Profil Fotoğrafı Önizleme + Yükleme */}
           <div className="flex flex-wrap items-center gap-5 border-b border-white/[0.08] pb-6">
@@ -480,6 +488,26 @@ export default function EditProfilePage() {
             {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
           </button>
         </form>
+
+        {/* Hesap İşlemleri / Çıkış Yap */}
+        <section className="mt-6 flex flex-col gap-4 rounded-3xl border border-red-500/20 bg-red-500/[0.04] p-5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 className="text-sm font-semibold text-red-300">
+              Oturumu Kapat
+            </h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Hesabından güvenli bir şekilde çıkış yap ve Keşfet sayfasına dön.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="shrink-0 rounded-xl border border-red-500/30 bg-red-500/15 px-5 py-2.5 text-sm font-semibold text-red-300 transition hover:bg-red-500/25 active:scale-95 disabled:opacity-50"
+          >
+            {loggingOut ? 'Çıkış yapılıyor...' : 'Çıkış Yap'}
+          </button>
+        </section>
       </div>
     </main>
   );
