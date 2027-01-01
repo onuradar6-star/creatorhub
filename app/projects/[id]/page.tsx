@@ -192,10 +192,19 @@ function ProjectDetailContent() {
     } else {
       setIsLiked(true);
       setLikesCount((prev) => prev + 1);
-      await supabase.from('project_likes').insert({
+      const { error } = await supabase.from('project_likes').insert({
         project_id: projectId,
         user_id: currentUserId,
       });
+
+      if (!error && project && project.user_id !== currentUserId) {
+        await supabase.from('notifications').insert({
+          user_id: project.user_id,
+          actor_id: currentUserId,
+          type: 'like',
+          project_id: project.id,
+        });
+      }
     }
   }
 
@@ -234,6 +243,15 @@ function ProjectDetailContent() {
       setComments((prev) => [data as unknown as CommentItem, ...prev]);
       setCommentText('');
       showToast('Yorumun eklendi!', 'success');
+
+      if (project && project.user_id !== currentUserId) {
+        await supabase.from('notifications').insert({
+          user_id: project.user_id,
+          actor_id: currentUserId,
+          type: 'comment',
+          project_id: project.id,
+        });
+      }
     }
   }
 
