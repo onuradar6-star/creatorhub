@@ -331,7 +331,7 @@ export default function FeedPage() {
                   </Link>
                 )}
                 <Link
-                  href="/settings"
+                  href="/settings/profile"
                   className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-400 transition hover:bg-white/5 hover:text-white"
                 >
                   <span>⚙️</span>
@@ -351,7 +351,7 @@ export default function FeedPage() {
             {/* Alt Kullanıcı Özet Kartı */}
             {currentProfile ? (
               <Link
-                href={currentProfile.username ? `/${currentProfile.username}` : '/settings'}
+                href={currentProfile.username ? `/${currentProfile.username}` : '/settings/profile'}
                 className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3 transition hover:border-white/20"
               >
                 {currentProfile.avatar_url ? (
@@ -376,7 +376,7 @@ export default function FeedPage() {
               </Link>
             ) : (
               <Link
-                href="/"
+                href="/auth"
                 className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-center text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
               >
                 Giriş Yap
