@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -41,66 +41,7 @@ export default function Navbar() {
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    async function loadUser() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setIsLoggedIn(false);
-        setUserId(null);
-        setUsername(null);
-        setAvatarUrl(null);
-        setNotifications([]);
-        setUnreadCount(0);
-        return;
-      }
-
-      setIsLoggedIn(true);
-      setUserId(user.id);
-
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('username, avatar_url')
-        .eq('id', user.id)
-        .single();
-
-      if (profile) {
-        setUsername(profile.username);
-        setAvatarUrl(profile.avatar_url);
-      }
-
-      await fetchNotifications(user.id);
-    }
-
-    loadUser();
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(() => {
-      loadUser();
-    });
-
-    return () => {
-      authListener.subscription.unsubscribe();
-    };
-  }, [pathname]);
-
-  // Panel dışına tıklanınca kapat
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsNotifOpen(false);
-      }
-    }
-    if (isNotifOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isNotifOpen]);
-
-  async function fetchNotifications(uid: string) {
+  const fetchNotifications = useCallback(async (uid: string) => {
     setLoadingNotifs(true);
     try {
       const { data: notifsData, error } = await supabase
@@ -111,7 +52,6 @@ export default function Navbar() {
         .limit(15);
 
       if (error || !notifsData) {
-        setLoadingNotifs(false);
         return;
       }
 
@@ -156,7 +96,91 @@ export default function Navbar() {
     } finally {
       setLoadingNotifs(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    async function loadUser() {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        setIsLoggedIn(false);
+        setUserId(null);
+        setUsername(null);
+        setAvatarUrl(null);
+        setNotifications([]);
+        setUnreadCount(0);
+        return;
+      }
+
+      setIsLoggedIn(true);
+      setUserId(user.id);
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('username, avatar_url')
+        .eq('id', user.id)
+        .single();
+
+      if (profile) {
+        setUsername(profile.username);
+        setAvatarUrl(profile.avatar_url);
+      }
+
+      await fetchNotifications(user.id);
+    }
+
+    loadUser();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(() => {
+      loadUser();
+    });
+
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
+  }, [pathname, fetchNotifications]);
+
+  // Supabase Realtime: Yeni bildirimleri anlık dinle
+  useEffect(() => {
+    if (!userId) return;
+
+    const channel = supabase
+      .channel(`realtime-notifications-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${userId}`,
+        },
+        () => {
+          fetchNotifications(userId);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, fetchNotifications]);
+
+  // Panel dışına tıklanınca kapat
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    }
+    if (isNotifOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isNotifOpen]);
 
   async function handleToggleNotifDropdown() {
     const nextState = !isNotifOpen;
