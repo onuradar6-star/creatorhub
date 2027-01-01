@@ -27,11 +27,14 @@ const QUICK_AI_TOOLS = [
   'ElevenLabs',
 ];
 
+const DRAFT_STORAGE_KEY = 'creatorhub_new_project_draft_v1';
+
 export default function NewProjectPage() {
   const router = useRouter();
 
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
@@ -45,6 +48,8 @@ export default function NewProjectPage() {
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
@@ -62,16 +67,61 @@ export default function NewProjectPage() {
 
       const { data } = await supabase
         .from('profiles')
-        .select('username, avatar_url')
+        .select('username, display_name, avatar_url')
         .eq('id', user.id)
         .single();
 
       if (data?.username) setUsername(data.username);
+      if (data?.display_name) setDisplayName(data.display_name);
       if (data?.avatar_url) setAvatarUrl(data.avatar_url);
     }
 
     checkAuth();
   }, [router]);
+
+  // Kayıtlı taslağı yükle
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (saved) {
+        const draft = JSON.parse(saved);
+        if (draft.title) setTitle(draft.title);
+        if (draft.description) setDescription(draft.description);
+        if (draft.category && CATEGORIES.includes(draft.category)) setCategory(draft.category);
+        if (draft.demoUrl) setDemoUrl(draft.demoUrl);
+        if (draft.githubUrl) setGithubUrl(draft.githubUrl);
+        if (draft.aiTools) setAiTools(draft.aiTools);
+        if (draft.tags) setTags(draft.tags);
+        if (draft.imageUrl) setImageUrl(draft.imageUrl);
+      }
+    } catch {
+      // localStorage erişilemiyorsa sessizce devam et
+    } finally {
+      setDraftLoaded(true);
+    }
+  }, []);
+
+  // Değişiklikleri otomatik taslak olarak kaydet
+  useEffect(() => {
+    if (!draftLoaded) return;
+    try {
+      localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          title,
+          description,
+          category,
+          demoUrl,
+          githubUrl,
+          aiTools,
+          tags,
+          imageUrl,
+        })
+      );
+    } catch {
+      // sessizce yoksay
+    }
+  }, [title, description, category, demoUrl, githubUrl, aiTools, tags, imageUrl, draftLoaded]);
 
   const parsedAiTools = aiTools
     .split(',')
@@ -93,12 +143,28 @@ export default function NewProjectPage() {
     }
   }
 
-  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !userId) return;
+  function handleClearDraft() {
+    setTitle('');
+    setDescription('');
+    setCategory(CATEGORIES[0]);
+    setDemoUrl('');
+    setGithubUrl('');
+    setAiTools('');
+    setTags('');
+    setImageUrl('');
+    setMessage(null);
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // sessizce yoksay
+    }
+  }
+
+  async function processImageFile(file: File) {
+    if (!userId) return;
 
     if (!file.type.startsWith('image/')) {
-      setMessage({ type: 'error', text: 'Lütfen geçerli bir görsel dosyası seç.' });
+      setMessage({ type: 'error', text: 'Lütfen geçerli bir görsel dosyası seç (JPG, PNG, WebP).' });
       return;
     }
     if (file.size > 4 * 1024 * 1024) {
@@ -130,29 +196,50 @@ export default function NewProjectPage() {
       setMessage({ type: 'error', text: `Görsel yüklenemedi: ${msg}` });
     } finally {
       setUploading(false);
-      e.target.value = '';
     }
+  }
+
+  async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) await processImageFile(file);
+    e.target.value = '';
+  }
+
+  async function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await processImageFile(file);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!userId) return;
 
+    if (!title.trim()) {
+      setMessage({ type: 'error', text: 'Lütfen bir proje başlığı gir.' });
+      return;
+    }
+
     setSaving(true);
     setMessage(null);
 
-    const { error } = await supabase.from('projects').insert({
-      user_id: userId,
-      title: title.trim(),
-      description: description.trim() || null,
-      category,
-      demo_url: demoUrl.trim() || null,
-      github_url: githubUrl.trim() || null,
-      project_url: demoUrl.trim() || githubUrl.trim() || null,
-      ai_tools: parsedAiTools.length > 0 ? parsedAiTools : null,
-      tags: parsedTags.length > 0 ? parsedTags : null,
-      image_url: imageUrl || null,
-    });
+    const { data: inserted, error } = await supabase
+      .from('projects')
+      .insert({
+        user_id: userId,
+        title: title.trim(),
+        description: description.trim() || null,
+        category,
+        demo_url: demoUrl.trim() || null,
+        github_url: githubUrl.trim() || null,
+        project_url: demoUrl.trim() || githubUrl.trim() || null,
+        ai_tools: parsedAiTools.length > 0 ? parsedAiTools : null,
+        tags: parsedTags.length > 0 ? parsedTags : null,
+        image_url: imageUrl || null,
+      })
+      .select('id')
+      .single();
 
     setSaving(false);
 
@@ -161,12 +248,24 @@ export default function NewProjectPage() {
       return;
     }
 
-    if (username) {
+    try {
+      localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // sessizce yoksay
+    }
+
+    if (inserted?.id) {
+      router.push(`/projects/${inserted.id}`);
+    } else if (username) {
       router.push(`/${username}`);
     } else {
-      router.push('/');
+      router.push('/feed');
     }
   }
+
+  const hasContent = Boolean(
+    title.trim() || description.trim() || demoUrl.trim() || githubUrl.trim() || imageUrl
+  );
 
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
@@ -178,7 +277,7 @@ export default function NewProjectPage() {
 
       <main className="relative mx-auto max-w-6xl px-6 py-10">
         {/* Üst Bar */}
-        <div className="mb-8 flex items-center justify-between border-b border-white/10 pb-5">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div>
             <p className="text-xs font-medium tracking-wider text-emerald-400 uppercase">
               CreatorHub Vitrin
@@ -189,16 +288,25 @@ export default function NewProjectPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {hasContent && (
+              <button
+                type="button"
+                onClick={handleClearDraft}
+                className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-zinc-400 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300 active:scale-95"
+              >
+                Taslağı Temizle
+              </button>
+            )}
             <Link
-              href="/explore"
-              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white"
+              href="/feed"
+              className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white active:scale-95"
             >
-              Keşfet
+              Akış
             </Link>
             {username && (
               <Link
                 href={`/${username}`}
-                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white"
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white active:scale-95"
               >
                 ← Profile Dön
               </Link>
@@ -214,11 +322,15 @@ export default function NewProjectPage() {
             className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl lg:col-span-7"
           >
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                Proje Başlığı <span className="text-emerald-400">*</span>
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-sm font-medium text-zinc-300">
+                  Proje Başlığı <span className="text-emerald-400">*</span>
+                </label>
+                <span className="text-[11px] text-zinc-500">{title.length}/80</span>
+              </div>
               <input
                 type="text"
+                maxLength={80}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -260,10 +372,12 @@ export default function NewProjectPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                Açıklama
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-sm font-medium text-zinc-300">Açıklama</label>
+                <span className="text-[11px] text-zinc-500">{description.length}/500</span>
+              </div>
               <textarea
+                maxLength={500}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
@@ -322,7 +436,7 @@ export default function NewProjectPage() {
                       key={tool}
                       type="button"
                       onClick={() => toggleQuickTool(tool)}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
                         isSelected
                           ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                           : 'border-white/10 bg-white/5 text-zinc-400 hover:border-white/20 hover:text-white'
@@ -335,34 +449,50 @@ export default function NewProjectPage() {
               </div>
             </div>
 
-            {/* Kapak Görseli */}
+            {/* Kapak Görseli (Sürükle & Bırak Destekli) */}
             <div>
               <label className="mb-1.5 block text-sm font-medium text-zinc-300">
                 Kapak Görseli
               </label>
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/15">
-                  {uploading ? 'Yükleniyor...' : imageUrl ? 'Görseli Değiştir' : 'Görsel Seç'}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    disabled={uploading}
-                    className="hidden"
-                  />
-                </label>
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={`flex flex-col items-center justify-center rounded-xl border border-dashed p-5 text-center transition ${
+                  isDragging
+                    ? 'border-emerald-400 bg-emerald-500/10'
+                    : 'border-white/15 bg-black/30 hover:border-white/25'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 active:scale-95">
+                    {uploading ? 'Yükleniyor...' : imageUrl ? 'Görseli Değiştir' : 'Görsel Seç'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      disabled={uploading}
+                      className="hidden"
+                    />
+                  </label>
 
-                {imageUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setImageUrl('')}
-                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 transition hover:bg-red-500/20"
-                  >
-                    Kaldır
-                  </button>
-                )}
+                  {imageUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setImageUrl('')}
+                      className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 transition hover:bg-red-500/20 active:scale-95"
+                    >
+                      Kaldır
+                    </button>
+                  )}
+                </div>
 
-                <span className="text-xs text-zinc-500">JPG, PNG veya WebP (maks. 4 MB)</span>
+                <p className="mt-2.5 text-xs text-zinc-500">
+                  Görseli buraya sürükleyip bırakabilirsin · JPG, PNG veya WebP (maks. 4 MB)
+                </p>
               </div>
             </div>
 
@@ -381,7 +511,7 @@ export default function NewProjectPage() {
             <button
               type="submit"
               disabled={saving || uploading}
-              className="w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-50"
+              className="w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-50"
             >
               {saving ? 'Yayınlanıyor...' : 'Projeyi Yayınla'}
             </button>
@@ -426,16 +556,21 @@ export default function NewProjectPage() {
                       <img
                         src={avatarUrl}
                         alt={username || 'user'}
-                        className="h-7 w-7 rounded-full border border-white/15 object-cover"
+                        className="h-8 w-8 rounded-full border border-white/15 object-cover"
                       />
                     ) : (
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">
                         {(username || 'C').charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <span className="text-xs font-medium text-zinc-400">
-                      @{username || 'kullanici'}
-                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-white">
+                        {displayName || username || 'Üretici'}
+                      </p>
+                      <p className="truncate text-[11px] text-zinc-500">
+                        @{username || 'kullanici'} · Az önce
+                      </p>
+                    </div>
                   </div>
 
                   <h3 className="text-lg font-bold text-white">
