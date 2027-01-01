@@ -29,6 +29,16 @@ const QUICK_AI_TOOLS = [
 
 const DRAFT_STORAGE_KEY = 'creatorhub_new_project_draft_v1';
 
+function isValidHttpUrl(value: string) {
+  if (!value.trim()) return true;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export default function NewProjectPage() {
   const router = useRouter();
 
@@ -46,6 +56,8 @@ export default function NewProjectPage() {
   const [tags, setTags] = useState('');
   const [imageUrl, setImageUrl] = useState('');
 
+  const [fetchingPreview, setFetchingPreview] = useState(false);
+  const [lastFetchedUrl, setLastFetchedUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -133,6 +145,59 @@ export default function NewProjectPage() {
     .map((item) => item.trim())
     .filter(Boolean);
 
+  async function fetchLinkPreview(urlToFetch: string, force = false) {
+    const clean = urlToFetch.trim();
+    if (!clean || !isValidHttpUrl(clean)) return;
+    if (!force && clean === lastFetchedUrl) return;
+
+    setFetchingPreview(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch(`/api/link-preview?url=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (force) {
+          setMessage({
+            type: 'error',
+            text: data?.error || 'Bu linkten önizleme bilgisi çekilemedi.',
+          });
+        }
+        return;
+      }
+
+      setLastFetchedUrl(clean);
+
+      let filledSomething = false;
+      if (data.title && (!title.trim() || force)) {
+        setTitle(String(data.title).slice(0, 80));
+        filledSomething = true;
+      }
+      if (data.description && (!description.trim() || force)) {
+        setDescription(String(data.description).slice(0, 500));
+        filledSomething = true;
+      }
+      if (data.image && (!imageUrl || force)) {
+        setImageUrl(String(data.image));
+        filledSomething = true;
+      }
+
+      if (filledSomething) {
+        setMessage({
+          type: 'success',
+          text: `Link bilgileri otomatik çekildi (${data.domain || 'önizleme hazır'})!`,
+        });
+      }
+    } catch {
+      if (force) {
+        setMessage({ type: 'error', text: 'Önizleme servisine bağlanılamadı.' });
+      }
+    } finally {
+      setFetchingPreview(false);
+    }
+  }
+
   function toggleQuickTool(tool: string) {
     const exists = parsedAiTools.some((t) => t.toLowerCase() === tool.toLowerCase());
     if (exists) {
@@ -152,6 +217,7 @@ export default function NewProjectPage() {
     setAiTools('');
     setTags('');
     setImageUrl('');
+    setLastFetchedUrl('');
     setMessage(null);
     try {
       localStorage.removeItem(DRAFT_STORAGE_KEY);
@@ -221,6 +287,22 @@ export default function NewProjectPage() {
       return;
     }
 
+    if (!isValidHttpUrl(demoUrl)) {
+      setMessage({
+        type: 'error',
+        text: 'Canlı Demo URL sadece http:// veya https:// ile başlamalıdır.',
+      });
+      return;
+    }
+
+    if (!isValidHttpUrl(githubUrl)) {
+      setMessage({
+        type: 'error',
+        text: 'GitHub URL sadece http:// veya https:// ile başlamalıdır.',
+      });
+      return;
+    }
+
     setSaving(true);
     setMessage(null);
 
@@ -275,7 +357,7 @@ export default function NewProjectPage() {
         <div className="absolute top-1/3 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
       </div>
 
-      <main className="relative mx-auto max-w-6xl px-6 py-10">
+      <main className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         {/* Üst Bar */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
           <div>
@@ -319,8 +401,38 @@ export default function NewProjectPage() {
           {/* Sol: Form */}
           <form
             onSubmit={handleSubmit}
-            className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-6 backdrop-blur-xl lg:col-span-7"
+            className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl sm:p-6 lg:col-span-7"
           >
+            {/* Canlı Demo URL + Otomatik Önizleme Çekme */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label className="text-sm font-medium text-zinc-300">
+                  Canlı Demo / Proje Linki
+                </label>
+                {demoUrl.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => fetchLinkPreview(demoUrl, true)}
+                    disabled={fetchingPreview}
+                    className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95 disabled:opacity-50"
+                  >
+                    {fetchingPreview ? 'Çekiliyor...' : 'Bilgileri Çek ✨'}
+                  </button>
+                )}
+              </div>
+              <input
+                type="url"
+                value={demoUrl}
+                onChange={(e) => setDemoUrl(e.target.value)}
+                onBlur={() => fetchLinkPreview(demoUrl, false)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="https://... (yapıştırınca başlık ve görsel otomatik gelir)"
+              />
+              <p className="mt-1.5 text-[11px] text-zinc-500">
+                YouTube, GitHub veya herhangi bir web sitesi linki yapıştırabilirsin.
+              </p>
+            </div>
+
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-sm font-medium text-zinc-300">
@@ -386,32 +498,17 @@ export default function NewProjectPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                  Canlı Demo URL
-                </label>
-                <input
-                  type="url"
-                  value={demoUrl}
-                  onChange={(e) => setDemoUrl(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                  placeholder="https://..."
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                  GitHub URL
-                </label>
-                <input
-                  type="url"
-                  value={githubUrl}
-                  onChange={(e) => setGithubUrl(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                  placeholder="https://github.com/..."
-                />
-              </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                GitHub URL (opsiyonel)
+              </label>
+              <input
+                type="url"
+                value={githubUrl}
+                onChange={(e) => setGithubUrl(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
+                placeholder="https://github.com/..."
+              />
             </div>
 
             {/* AI Araçları + Hızlı Seçim */}
@@ -491,7 +588,7 @@ export default function NewProjectPage() {
                 </div>
 
                 <p className="mt-2.5 text-xs text-zinc-500">
-                  Görseli buraya sürükleyip bırakabilirsin · JPG, PNG veya WebP (maks. 4 MB)
+                  Linkten otomatik gelebilir veya kendin yükleyebilirsin · JPG, PNG, WebP (maks. 4 MB)
                 </p>
               </div>
             </div>
@@ -540,7 +637,7 @@ export default function NewProjectPage() {
                     <div className="flex h-full flex-col items-center justify-center text-zinc-500">
                       <span className="text-sm font-medium">Kapak görseli seçilmedi</span>
                       <span className="mt-1 text-xs text-zinc-600">
-                        Görsel yüklediğinde burada görünecek
+                        Link yapıştırınca veya yükleyince burada görünecek
                       </span>
                     </div>
                   )}
@@ -560,7 +657,7 @@ export default function NewProjectPage() {
                       />
                     ) : (
                       <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">
-                        {(username || 'C').charAt(0).toUpperCase()}
+                        {(displayName || username || 'C').charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div className="min-w-0">
