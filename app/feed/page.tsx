@@ -7,7 +7,7 @@ import { supabase } from '@/lib/supabase';
 interface Profile {
   id: string;
   username: string | null;
-  full_name: string | null;
+  display_name: string | null;
   avatar_url: string | null;
 }
 
@@ -64,7 +64,7 @@ export default function FeedPage() {
 
           const { data: myProfile } = await supabase
             .from('profiles')
-            .select('id, username, full_name, avatar_url')
+            .select('id, username, display_name, avatar_url')
             .eq('id', user.id)
             .single();
 
@@ -110,7 +110,7 @@ export default function FeedPage() {
         if (userIds.length > 0) {
           const { data: profilesData } = await supabase
             .from('profiles')
-            .select('id, username, full_name, avatar_url')
+            .select('id, username, display_name, avatar_url')
             .in('id', userIds);
 
           (profilesData || []).forEach((prof) => profileMap.set(prof.id, prof));
@@ -419,7 +419,7 @@ export default function FeedPage() {
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-white">
-                    {currentProfile.full_name || currentProfile.username || 'Üretici'}
+                    {currentProfile.display_name || currentProfile.username || 'Üretici'}
                   </p>
                   <p className="truncate text-xs text-zinc-400">
                     @{currentProfile.username || 'profil'}
@@ -552,7 +552,7 @@ export default function FeedPage() {
                     )}
                     <div>
                       <p className="text-sm font-semibold text-white hover:underline">
-                        {project.author?.full_name ||
+                        {project.author?.display_name ||
                           project.author?.username ||
                           'Üretici'}
                       </p>
@@ -706,7 +706,7 @@ export default function FeedPage() {
                         )}
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-white hover:underline">
-                            {profile.full_name || profile.username}
+                            {profile.display_name || profile.username}
                           </p>
                           <p className="truncate text-[11px] text-zinc-500">
                             @{profile.username} · {projectCount} proje
