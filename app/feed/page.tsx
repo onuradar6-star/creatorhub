@@ -503,7 +503,7 @@ export default function FeedPage() {
         <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
       </div>
 
-      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
+      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-4 pt-6 pb-24 sm:px-6 sm:pb-6 lg:grid-cols-12">
         {/* 1. SOL SÜTUN: Sabit Menü */}
         <aside className="hidden lg:col-span-3 lg:block">
           <div className="sticky top-6 flex h-[calc(100vh-3rem)] flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
@@ -676,14 +676,14 @@ export default function FeedPage() {
             )}
 
           {/* Üst 5'li Akış Sekmeleri */}
-          <div className="sticky top-6 z-20 rounded-2xl border border-white/10 bg-[#0d0d14]/85 p-2 backdrop-blur-xl">
+          <div className="sticky top-16 z-20 rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-1.5 backdrop-blur-xl sm:p-2 lg:top-6">
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FEED_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-medium transition active:scale-95 sm:text-sm ${
+                  className={`shrink-0 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-xs font-medium transition active:scale-95 sm:px-3.5 sm:py-2 sm:text-sm ${
                     activeTab === tab.id
                       ? 'bg-white/15 text-white'
                       : 'text-zinc-400 hover:bg-white/5 hover:text-white'
@@ -717,10 +717,10 @@ export default function FeedPage() {
             className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 backdrop-blur-xl transition hover:border-emerald-500/40 hover:bg-white/[0.05]"
           >
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-sm">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm">
                 ✨
               </div>
-              <span className="text-sm text-zinc-400">
+              <span className="text-xs text-zinc-400 sm:text-sm">
                 Bugün hangi AI projesini veya fikrini paylaşıyorsun?
               </span>
             </div>
