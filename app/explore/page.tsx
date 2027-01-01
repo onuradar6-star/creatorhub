@@ -323,23 +323,23 @@ function ExploreContent() {
       <div className="pointer-events-none fixed inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:44px_44px]" />
       <div className="pointer-events-none fixed -top-40 left-1/2 h-[420px] w-[750px] -translate-x-1/2 rounded-full bg-gradient-to-tr from-violet-600/15 via-fuchsia-500/10 to-cyan-500/15 blur-[130px]" />
 
-      <div className="relative z-10 mx-auto max-w-6xl space-y-6 px-6 py-12 md:py-16">
+      <div className="relative z-10 mx-auto max-w-6xl space-y-5 px-4 pt-6 pb-24 sm:space-y-6 sm:px-6 md:py-16">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <span className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300">
               Topluluk Vitrini
             </span>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-white md:text-4xl">
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl md:text-4xl">
               Keşfet
             </h1>
-            <p className="mt-1.5 text-sm text-zinc-400">
+            <p className="mt-1.5 text-xs text-zinc-400 sm:text-sm">
               Topluluktaki en yeni ve en popüler AI projelerini keşfet.
             </p>
           </div>
 
           <Link
             href="/projects/new"
-            className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.03] hover:bg-zinc-200 active:scale-95"
+            className="hidden rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.03] hover:bg-zinc-200 active:scale-95 sm:inline-flex"
           >
             + Proje Paylaş
           </Link>
@@ -352,7 +352,7 @@ function ExploreContent() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Proje, AI aracı (ör. ChatGPT), etiket veya @kullanıcı ara..."
-            className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3 pl-4 pr-20 text-sm text-white backdrop-blur-md transition placeholder:text-zinc-500 focus:border-violet-400/50 focus:bg-white/[0.06] focus:outline-none"
+            className="w-full rounded-xl border border-white/10 bg-white/[0.04] py-3 pl-4 pr-12 text-sm text-white backdrop-blur-md transition placeholder:text-zinc-500 focus:border-violet-400/50 focus:bg-white/[0.06] focus:outline-none sm:pr-20"
           />
           {searchQuery ? (
             <button
@@ -370,15 +370,15 @@ function ExploreContent() {
           )}
         </div>
 
-        <div className="space-y-4 border-b border-white/[0.08] pb-5">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap gap-2">
+        <div className="space-y-3 border-b border-white/[0.08] pb-5 sm:space-y-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-4">
+            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible sm:pb-0 [&::-webkit-scrollbar]:hidden">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
+                  className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95 sm:px-3.5 ${
                     selectedCategory === cat
                       ? 'border-violet-400/50 bg-violet-500/20 text-white'
                       : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
@@ -389,7 +389,7 @@ function ExploreContent() {
               ))}
             </div>
 
-            <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 backdrop-blur-sm">
+            <div className="flex w-fit items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 backdrop-blur-sm">
               <button
                 type="button"
                 onClick={() => setSortBy('new')}
@@ -416,8 +416,8 @@ function ExploreContent() {
           </div>
 
           {popularTools.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <div className="flex flex-nowrap items-center gap-2 overflow-x-auto pt-1 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+              <span className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-zinc-500">
                 Araçlar:
               </span>
               {popularTools.map((tool) => (
@@ -427,7 +427,7 @@ function ExploreContent() {
                   onClick={() =>
                     setSelectedTool((prev) => (prev === tool ? '' : tool))
                   }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
+                  className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
                     selectedTool === tool
                       ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
                       : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200'
@@ -461,7 +461,7 @@ function ExploreContent() {
         )}
 
         {loading ? (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((item) => (
               <div
                 key={item}
@@ -477,7 +477,7 @@ function ExploreContent() {
             ))}
           </div>
         ) : filteredAndSorted.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-12 text-center backdrop-blur-sm">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/15 bg-white/[0.02] p-10 text-center backdrop-blur-sm sm:p-12">
             <p className="text-sm text-zinc-400">
               {searchQuery || selectedTool
                 ? 'Aramana veya seçili filtrelere uygun proje bulunamadı.'
@@ -494,7 +494,7 @@ function ExploreContent() {
             )}
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
             {filteredAndSorted.map((project) => {
               const isLiked = likedIds.has(project.id);
               const isSaved = bookmarkedIds.has(project.id);
@@ -535,14 +535,14 @@ function ExploreContent() {
                         href={project.project_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="absolute right-3 top-3 rounded-lg border border-white/15 bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 backdrop-blur transition hover:border-violet-400/50 hover:bg-violet-600/80 group-hover:opacity-100"
+                        className="absolute right-3 top-3 rounded-lg border border-white/15 bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white opacity-100 backdrop-blur transition hover:border-violet-400/50 hover:bg-violet-600/80 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         Demo ↗
                       </a>
                     )}
                   </div>
 
-                  <div className="flex flex-1 flex-col p-5">
+                  <div className="flex flex-1 flex-col p-4 sm:p-5">
                     <Link
                       href={`/projects/${project.id}`}
                       className="block flex-1"
@@ -576,7 +576,7 @@ function ExploreContent() {
                       )}
                     </Link>
 
-                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-4">
+                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3.5 sm:mt-5 sm:pt-4">
                       <Link
                         href={author?.username ? `/${author.username}` : '#'}
                         className="flex min-w-0 items-center gap-2 text-xs text-zinc-400 transition hover:text-white"
