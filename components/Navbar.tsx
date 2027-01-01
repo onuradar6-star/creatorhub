@@ -59,24 +59,35 @@ export default function Navbar() {
   }
 
   return (
-    <header className="sticky top-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+    <header className="sticky top-0 z-50 border-b border-white/10 bg-black/70 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         {/* Logo */}
         <Link
-          href="/explore"
-          className="text-lg font-extrabold tracking-tight text-zinc-900"
+          href="/feed"
+          className="text-lg font-extrabold tracking-tight text-white transition hover:opacity-90"
         >
-          Creator<span className="text-blue-600">Hub</span>
+          Creator<span className="text-blue-500">Hub</span>
         </Link>
 
         {/* Orta / Sağ Linkler */}
-        <nav className="flex items-center gap-3">
+        <nav className="flex items-center gap-2 sm:gap-3">
+          <Link
+            href="/feed"
+            className={`rounded-xl px-3 py-1.5 text-sm font-medium transition ${
+              pathname === '/feed'
+                ? 'bg-white/15 text-white'
+                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            Akış
+          </Link>
+
           <Link
             href="/explore"
-            className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+            className={`rounded-xl px-3 py-1.5 text-sm font-medium transition ${
               pathname === '/explore'
-                ? 'bg-zinc-100 text-zinc-900'
-                : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+                ? 'bg-white/15 text-white'
+                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
             }`}
           >
             Keşfet
@@ -86,21 +97,32 @@ export default function Navbar() {
             <>
               <Link
                 href="/projects/new"
-                className="rounded-lg bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+                className="rounded-xl bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-blue-500"
               >
                 + Proje Ekle
+              </Link>
+
+              <Link
+                href="/settings/profile"
+                className={`hidden rounded-xl px-3 py-1.5 text-sm font-medium transition sm:inline-flex ${
+                  pathname?.startsWith('/settings')
+                    ? 'bg-white/15 text-white'
+                    : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                Ayarlar
               </Link>
 
               {username && (
                 <Link
                   href={`/${username}`}
-                  className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-2.5 py-1 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50"
+                  className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2.5 py-1 text-sm font-medium text-zinc-200 transition hover:bg-white/10 hover:text-white"
                 >
                   {avatarUrl ? (
                     <img
                       src={avatarUrl}
                       alt={username}
-                      className="h-6 w-6 rounded-full object-cover"
+                      className="h-6 w-6 rounded-full object-cover ring-1 ring-white/15"
                     />
                   ) : (
                     <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
@@ -114,7 +136,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-500 transition hover:bg-red-50 hover:text-red-600"
+                className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-red-500/15 hover:text-red-400"
               >
                 Çıkış
               </button>
@@ -122,7 +144,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/auth"
-              className="rounded-lg bg-zinc-900 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-zinc-800"
+              className="rounded-xl bg-white px-4 py-1.5 text-sm font-semibold text-black transition hover:bg-zinc-200"
             >
               Giriş Yap
             </Link>
