@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useToast } from '@/app/components/ToastProvider';
@@ -40,6 +40,8 @@ const FEED_TABS: { id: FeedTab; label: string }[] = [
   { id: 'rising', label: 'Yükselenler' },
 ];
 
+const PAGE_SIZE = 10;
+
 export default function FeedPage() {
   const toast = useToast();
 
@@ -57,6 +59,10 @@ export default function FeedPage() {
   const [likingId, setLikingId] = useState<string | null>(null);
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Sonsuz kaydırma state'i
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     async function loadFeed() {
@@ -109,7 +115,7 @@ export default function FeedPage() {
           .from('projects')
           .select('*')
           .order('created_at', { ascending: false })
-          .limit(50);
+          .limit(60);
 
         if (projectsError) throw projectsError;
 
@@ -183,6 +189,11 @@ export default function FeedPage() {
     loadFeed();
   }, []);
 
+  // Sekme, arama veya araç filtresi değiştiğinde görünür sayıyı sıfırla
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [activeTab, searchQuery, selectedTool]);
+
   async function handleToggleLike(project: Project) {
     if (!currentUserId) {
       toast.info('Beğenmek için lütfen önce giriş yap.');
@@ -194,7 +205,6 @@ export default function FeedPage() {
 
     const currentlyLiked = project.isLikedByMe;
 
-    // İyimser (optimistic) arayüz güncellemesi
     setProjects((prev) =>
       prev.map((p) =>
         p.id === project.id
@@ -292,7 +302,6 @@ export default function FeedPage() {
     }
   }
 
-  // Kullanıcının beğendiği projelerden ilgi duyduğu kategori ve AI araçlarını çıkar
   const userInterests = useMemo(() => {
     const categories = new Map<string, number>();
     const tools = new Map<string, number>();
@@ -312,7 +321,6 @@ export default function FeedPage() {
     return { categories, tools };
   }, [projects]);
 
-  // Önerilen üreticiler (Kimi Takip Etmeli?)
   const suggestedCreators = useMemo(() => {
     const map = new Map<string, { profile: Profile; projectCount: number }>();
     projects.forEach((p) => {
@@ -331,7 +339,6 @@ export default function FeedPage() {
       .slice(0, 4);
   }, [projects, currentUserId, followingIds]);
 
-  // Popüler AI araçlarını hesapla
   const popularTools = useMemo(() => {
     const counts = new Map<string, number>();
     projects.forEach((p) => {
@@ -345,7 +352,6 @@ export default function FeedPage() {
       .slice(0, 8);
   }, [projects]);
 
-  // En çok yorum / etkileşim alan projeler (sağ panel)
   const activeDiscussions = useMemo(() => {
     return [...projects]
       .sort(
@@ -355,7 +361,6 @@ export default function FeedPage() {
       .slice(0, 4);
   }, [projects]);
 
-  // Akıllı sıralama skorları
   function getRisingScore(p: Project) {
     const hoursOld = Math.max(
       0,
@@ -389,7 +394,14 @@ export default function FeedPage() {
     return score;
   }
 
-  // Filtrelenmiş ve sıralanmış akış
+  // Günün Öne Çıkan Projesi (Vitrin)
+  const featuredProject = useMemo(() => {
+    if (projects.length === 0) return null;
+    return [...projects].sort(
+      (a, b) => getRisingScore(b) - getRisingScore(a)
+    )[0];
+  }, [projects]);
+
   const filteredProjects = useMemo(() => {
     let list = [...projects];
 
@@ -444,6 +456,34 @@ export default function FeedPage() {
     userInterests,
   ]);
 
+  const visibleProjects = useMemo(
+    () => filteredProjects.slice(0, visibleCount),
+    [filteredProjects, visibleCount]
+  );
+
+  const hasMore = visibleCount < filteredProjects.length;
+
+  // IntersectionObserver ile otomatik yükleme
+  useEffect(() => {
+    if (!hasMore || loading) return;
+    const target = loadMoreRef.current;
+    if (!target) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setVisibleCount((prev) =>
+            Math.min(prev + PAGE_SIZE, filteredProjects.length)
+          );
+        }
+      },
+      { rootMargin: '250px' }
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hasMore, loading, filteredProjects.length]);
+
   function timeAgo(dateString: string) {
     const diffMs = Date.now() - new Date(dateString).getTime();
     const diffMin = Math.floor(diffMs / 60000);
@@ -458,13 +498,11 @@ export default function FeedPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
-      {/* Arka Plan Işıltısı */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/12 blur-[120px]" />
         <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
       </div>
 
-      {/* 3 Sütunlu Peerlist Tarzı Düzen */}
       <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         {/* 1. SOL SÜTUN: Sabit Menü */}
         <aside className="hidden lg:col-span-3 lg:block">
@@ -526,7 +564,6 @@ export default function FeedPage() {
               </Link>
             </div>
 
-            {/* Alt Kullanıcı Özet Kartı */}
             {currentProfile ? (
               <Link
                 href={
@@ -571,6 +608,73 @@ export default function FeedPage() {
 
         {/* 2. ORTA SÜTUN: Canlı Akış */}
         <main className="space-y-5 lg:col-span-6">
+          {/* Günün Öne Çıkan Projesi Vitrini */}
+          {!loading &&
+            featuredProject &&
+            !searchQuery.trim() &&
+            !selectedTool &&
+            activeTab !== 'following' && (
+              <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-indigo-500/[0.08] p-5 backdrop-blur-xl">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-300">
+                    <span>✦</span>
+                    <span>Günün Öne Çıkan Projesi</span>
+                  </span>
+                  <span className="text-xs text-zinc-400">
+                    ▲ {featuredProject.likesCount} · 💬{' '}
+                    {featuredProject.commentsCount}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  {featuredProject.image_url && (
+                    <Link
+                      href={`/projects/${featuredProject.id}`}
+                      className="block shrink-0 overflow-hidden rounded-xl border border-white/10 sm:h-28 sm:w-44"
+                    >
+                      <img
+                        src={featuredProject.image_url}
+                        alt={featuredProject.title}
+                        className="h-40 w-full object-cover transition duration-300 hover:scale-105 sm:h-full"
+                      />
+                    </Link>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/projects/${featuredProject.id}`}>
+                      <h2 className="truncate text-lg font-bold text-white transition hover:text-emerald-300">
+                        {featuredProject.title}
+                      </h2>
+                    </Link>
+                    {featuredProject.description && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-300">
+                        {featuredProject.description}
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                      <Link
+                        href={
+                          featuredProject.author?.username
+                            ? `/${featuredProject.author.username}`
+                            : '#'
+                        }
+                        className="truncate text-xs text-zinc-400 hover:text-white"
+                      >
+                        @{featuredProject.author?.username || 'creator'}
+                      </Link>
+                      <Link
+                        href={`/projects/${featuredProject.id}`}
+                        className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                      >
+                        İncele →
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
           {/* Üst 5'li Akış Sekmeleri */}
           <div className="sticky top-6 z-20 rounded-2xl border border-white/10 bg-[#0d0d14]/85 p-2 backdrop-blur-xl">
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -660,7 +764,7 @@ export default function FeedPage() {
 
           {/* Proje Kartları Akışı */}
           {!loading &&
-            filteredProjects.map((project) => {
+            visibleProjects.map((project) => {
               const canFollowAuthor =
                 currentUserId !== project.user_id &&
                 !followingIds.includes(project.user_id);
@@ -670,7 +774,6 @@ export default function FeedPage() {
                   key={project.id}
                   className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
                 >
-                  {/* Kart Üstü: Yazar + Hızlı Takip */}
                   <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
                     <Link
                       href={
@@ -725,7 +828,6 @@ export default function FeedPage() {
                     </div>
                   </div>
 
-                  {/* Kart İçeriği */}
                   <div className="px-5 pb-4">
                     <Link href={`/projects/${project.id}`}>
                       <h2 className="text-lg font-bold text-white transition hover:text-emerald-300">
@@ -754,7 +856,6 @@ export default function FeedPage() {
                     )}
                   </div>
 
-                  {/* Kapak Görseli */}
                   {project.image_url && (
                     <Link
                       href={`/projects/${project.id}`}
@@ -771,7 +872,6 @@ export default function FeedPage() {
                     </Link>
                   )}
 
-                  {/* Kart Altı: Etkileşim Çubuğu */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3">
                     <div className="flex items-center gap-2">
                       <button
@@ -833,12 +933,27 @@ export default function FeedPage() {
                 </article>
               );
             })}
+
+          {/* Sonsuz Kaydırma Tetikleyicisi */}
+          {!loading && hasMore && (
+            <div ref={loadMoreRef} className="py-6 text-center">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-zinc-400">
+                <span className="h-2 w-2 animate-ping rounded-full bg-emerald-400" />
+                <span>Daha fazla proje yükleniyor...</span>
+              </div>
+            </div>
+          )}
+
+          {!loading && !hasMore && filteredProjects.length > PAGE_SIZE && (
+            <p className="py-6 text-center text-xs text-zinc-500">
+              Tüm projeleri gördün ✨
+            </p>
+          )}
         </main>
 
         {/* 3. SAĞ SÜTUN: Arama, Kimi Takip Etmeli?, Popüler Araçlar & Aktif Tartışmalar */}
         <aside className="space-y-5 lg:col-span-3">
           <div className="sticky top-6 space-y-5">
-            {/* Arama */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl">
               <input
                 type="text"
@@ -849,7 +964,6 @@ export default function FeedPage() {
               />
             </div>
 
-            {/* Kimi Takip Etmeli? */}
             {suggestedCreators.length > 0 && (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
                 <h3 className="mb-3.5 text-sm font-semibold text-white">
@@ -900,7 +1014,6 @@ export default function FeedPage() {
               </div>
             )}
 
-            {/* Popüler AI Araçları */}
             {popularTools.length > 0 && (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
                 <h3 className="mb-3 text-sm font-semibold text-white">
@@ -927,7 +1040,6 @@ export default function FeedPage() {
               </div>
             )}
 
-            {/* Aktif Tartışmalar / Öne Çıkanlar */}
             {activeDiscussions.length > 0 && (
               <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
                 <h3 className="mb-3.5 text-sm font-semibold text-white">
