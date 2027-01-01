@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { useToast } from '@/app/components/ToastProvider';
 
 interface Profile {
   id: string;
@@ -32,6 +33,8 @@ interface Project {
 type FeedTab = 'latest' | 'trending' | 'following';
 
 export default function FeedPage() {
+  const toast = useToast();
+
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
 
@@ -170,7 +173,7 @@ export default function FeedPage() {
 
   async function handleToggleLike(project: Project) {
     if (!currentUserId) {
-      alert('Beğenmek için lütfen önce giriş yap.');
+      toast.info('Beğenmek için lütfen önce giriş yap.');
       return;
     }
     if (likingId === project.id) return;
@@ -210,7 +213,7 @@ export default function FeedPage() {
 
   async function handleQuickFollow(targetUserId: string) {
     if (!currentUserId) {
-      alert('Takip etmek için lütfen önce giriş yap.');
+      toast.info('Takip etmek için lütfen önce giriş yap.');
       return;
     }
     if (togglingFollowId === targetUserId) return;
@@ -226,6 +229,9 @@ export default function FeedPage() {
         .eq('following_id', targetUserId);
       if (!error) {
         setFollowingIds((prev) => prev.filter((id) => id !== targetUserId));
+        toast.info('Takipten çıkıldı.');
+      } else {
+        toast.error('İşlem sırasında bir hata oluştu.');
       }
     } else {
       const { error } = await supabase.from('follows').insert({
@@ -234,6 +240,9 @@ export default function FeedPage() {
       });
       if (!error) {
         setFollowingIds((prev) => [...prev, targetUserId]);
+        toast.success('Üretici takip edildi!');
+      } else {
+        toast.error('Takip edilemedi, tekrar dene.');
       }
     }
 
