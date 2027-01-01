@@ -31,6 +31,7 @@ export default function Navbar() {
 
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
@@ -132,6 +133,7 @@ export default function Navbar() {
         setIsLoggedIn(false);
         setUserId(null);
         setUsername(null);
+        setDisplayName(null);
         setAvatarUrl(null);
         setNotifications([]);
         setUnreadCount(0);
@@ -143,12 +145,13 @@ export default function Navbar() {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('username, avatar_url')
+        .select('username, display_name, avatar_url')
         .eq('id', user.id)
         .single();
 
       if (profile) {
         setUsername(profile.username);
+        setDisplayName(profile.display_name);
         setAvatarUrl(profile.avatar_url);
       }
 
@@ -296,6 +299,10 @@ export default function Navbar() {
       </>
     );
   }
+
+  const avatarInitial = (displayName || username || 'U')
+    .charAt(0)
+    .toUpperCase();
 
   return (
     <>
@@ -494,7 +501,7 @@ export default function Navbar() {
                       />
                     ) : (
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
-                        {username.charAt(0).toUpperCase()}
+                        {avatarInitial}
                       </span>
                     )}
                     <span>Profilim</span>
@@ -621,7 +628,7 @@ export default function Navbar() {
                     />
                   ) : (
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
-                      {username.charAt(0).toUpperCase()}
+                      {avatarInitial}
                     </span>
                   )}
                   <span>Profil</span>
