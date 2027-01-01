@@ -1,16 +1,45 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
+interface NotificationItem {
+  id: string;
+  user_id: string;
+  actor_id: string;
+  type: 'like' | 'comment' | 'follow';
+  project_id: string | null;
+  is_read: boolean;
+  created_at: string;
+  actor?: {
+    id: string;
+    username: string | null;
+    display_name: string | null;
+    avatar_url: string | null;
+  };
+  project?: {
+    id: string;
+    title: string;
+  };
+}
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+
+  const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  // Bildirim state'leri
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [loadingNotifs, setLoadingNotifs] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function loadUser() {
@@ -20,12 +49,17 @@ export default function Navbar() {
 
       if (!user) {
         setIsLoggedIn(false);
+        setUserId(null);
         setUsername(null);
         setAvatarUrl(null);
+        setNotifications([]);
+        setUnreadCount(0);
         return;
       }
 
       setIsLoggedIn(true);
+      setUserId(user.id);
+
       const { data: profile } = await supabase
         .from('profiles')
         .select('username, avatar_url')
@@ -36,6 +70,8 @@ export default function Navbar() {
         setUsername(profile.username);
         setAvatarUrl(profile.avatar_url);
       }
+
+      await fetchNotifications(user.id);
     }
 
     loadUser();
@@ -49,13 +85,181 @@ export default function Navbar() {
     };
   }, [pathname]);
 
+  // Panel dışına tıklanınca kapat
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsNotifOpen(false);
+      }
+    }
+    if (isNotifOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isNotifOpen]);
+
+  async function fetchNotifications(uid: string) {
+    setLoadingNotifs(true);
+    try {
+      const { data: notifsData, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', uid)
+        .order('created_at', { ascending: false })
+        .limit(15);
+
+      if (error || !notifsData) {
+        setLoadingNotifs(false);
+        return;
+      }
+
+      const actorIds = Array.from(new Set(notifsData.map((n) => n.actor_id)));
+      const projectIds = Array.from(
+        new Set(notifsData.map((n) => n.project_id).filter(Boolean) as string[])
+      );
+
+      // Gönderen profillerini çek
+      const actorMap = new Map<
+        string,
+        { id: string; username: string | null; display_name: string | null; avatar_url: string | null }
+      >();
+      if (actorIds.length > 0) {
+        const { data: profilesData } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url')
+          .in('id', actorIds);
+
+        (profilesData || []).forEach((p) => actorMap.set(p.id, p));
+      }
+
+      // İlgili proje başlıklarını çek
+      const projectMap = new Map<string, { id: string; title: string }>();
+      if (projectIds.length > 0) {
+        const { data: projectsData } = await supabase
+          .from('projects')
+          .select('id, title')
+          .in('id', projectIds);
+
+        (projectsData || []).forEach((proj) => projectMap.set(proj.id, proj));
+      }
+
+      const merged: NotificationItem[] = notifsData.map((n) => ({
+        ...n,
+        actor: actorMap.get(n.actor_id),
+        project: n.project_id ? projectMap.get(n.project_id) : undefined,
+      }));
+
+      setNotifications(merged);
+      setUnreadCount(merged.filter((n) => !n.is_read).length);
+    } finally {
+      setLoadingNotifs(false);
+    }
+  }
+
+  async function handleToggleNotifDropdown() {
+    const nextState = !isNotifOpen;
+    setIsNotifOpen(nextState);
+    if (nextState && userId) {
+      await fetchNotifications(userId);
+    }
+  }
+
+  async function handleMarkAllRead() {
+    if (!userId || unreadCount === 0) return;
+
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    setUnreadCount(0);
+
+    await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', userId)
+      .eq('is_read', false);
+  }
+
+  async function handleNotificationClick(notif: NotificationItem) {
+    if (!notif.is_read) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notif.id ? { ...n, is_read: true } : n))
+      );
+      setUnreadCount((prev) => Math.max(0, prev - 1));
+      await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', notif.id);
+    }
+
+    setIsNotifOpen(false);
+
+    if (notif.type === 'follow' && notif.actor?.username) {
+      router.push(`/${notif.actor.username}`);
+    } else if (notif.project_id) {
+      router.push(`/projects/${notif.project_id}`);
+    }
+  }
+
   async function handleLogout() {
     await supabase.auth.signOut();
     setIsLoggedIn(false);
+    setUserId(null);
     setUsername(null);
     setAvatarUrl(null);
+    setNotifications([]);
+    setUnreadCount(0);
+    setIsNotifOpen(false);
     router.push('/explore');
     router.refresh();
+  }
+
+  function timeAgo(dateString: string) {
+    const diffMs = Date.now() - new Date(dateString).getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Az önce';
+    if (diffMin < 60) return `${diffMin} dk`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} sa`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 30) return `${diffDay} gün`;
+    return new Date(dateString).toLocaleDateString('tr-TR');
+  }
+
+  function renderNotifText(notif: NotificationItem) {
+    const actorName =
+      notif.actor?.display_name || notif.actor?.username || 'Bir üretici';
+    if (notif.type === 'like') {
+      return (
+        <>
+          <span className="font-semibold text-white">{actorName}</span>{' '}
+          <span className="text-zinc-300">projeni beğendi</span>
+          {notif.project?.title && (
+            <span className="font-medium text-emerald-300">
+              : {notif.project.title}
+            </span>
+          )}
+        </>
+      );
+    }
+    if (notif.type === 'comment') {
+      return (
+        <>
+          <span className="font-semibold text-white">{actorName}</span>{' '}
+          <span className="text-zinc-300">projene yorum yaptı</span>
+          {notif.project?.title && (
+            <span className="font-medium text-emerald-300">
+              : {notif.project.title}
+            </span>
+          )}
+        </>
+      );
+    }
+    return (
+      <>
+        <span className="font-semibold text-white">{actorName}</span>{' '}
+        <span className="text-zinc-300">seni takip etmeye başladı.</span>
+      </>
+    );
   }
 
   return (
@@ -101,6 +305,123 @@ export default function Navbar() {
               >
                 + Proje Ekle
               </Link>
+
+              {/* Bildirim Zili */}
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  type="button"
+                  onClick={handleToggleNotifDropdown}
+                  aria-label="Bildirimler"
+                  className={`relative flex h-9 w-9 items-center justify-center rounded-xl border transition active:scale-95 ${
+                    isNotifOpen
+                      ? 'border-white/25 bg-white/15 text-white'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-4.5 w-4.5"
+                  >
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white shadow">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {/* Açılır Bildirim Paneli */}
+                {isNotifOpen && (
+                  <div className="absolute right-0 mt-2.5 w-80 overflow-hidden rounded-2xl border border-white/15 bg-[#0f0f17]/95 shadow-2xl backdrop-blur-xl sm:w-96">
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                      <h3 className="text-sm font-semibold text-white">
+                        Bildirimler
+                      </h3>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllRead}
+                          className="text-xs font-medium text-emerald-400 transition hover:text-emerald-300"
+                        >
+                          Tümünü okundu işaretle
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-96 overflow-y-auto">
+                      {loadingNotifs && notifications.length === 0 ? (
+                        <div className="p-6 text-center text-xs text-zinc-500">
+                          Bildirimler yükleniyor...
+                        </div>
+                      ) : notifications.length === 0 ? (
+                        <div className="p-8 text-center">
+                          <p className="text-sm font-medium text-zinc-300">
+                            Henüz bildirim yok
+                          </p>
+                          <p className="mt-1 text-xs text-zinc-500">
+                            Biri projeni beğendiğinde, yorum yaptığında veya seni
+                            takip ettiğinde burada görünecek.
+                          </p>
+                        </div>
+                      ) : (
+                        <ul className="divide-y divide-white/5">
+                          {notifications.map((notif) => (
+                            <li key={notif.id}>
+                              <button
+                                type="button"
+                                onClick={() => handleNotificationClick(notif)}
+                                className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-white/5 ${
+                                  !notif.is_read ? 'bg-emerald-500/[0.06]' : ''
+                                }`}
+                              >
+                                {notif.actor?.avatar_url ? (
+                                  <img
+                                    src={notif.actor.avatar_url}
+                                    alt={notif.actor.username || 'user'}
+                                    className="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-white/15 object-cover"
+                                  />
+                                ) : (
+                                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
+                                    {(
+                                      notif.actor?.display_name ||
+                                      notif.actor?.username ||
+                                      'C'
+                                    )
+                                      .charAt(0)
+                                      .toUpperCase()}
+                                  </div>
+                                )}
+
+                                <div className="min-w-0 flex-1">
+                                  <p className="line-clamp-2 text-xs leading-relaxed">
+                                    {renderNotifText(notif)}
+                                  </p>
+                                  <p className="mt-1 text-[11px] text-zinc-500">
+                                    {timeAgo(notif.created_at)}
+                                  </p>
+                                </div>
+
+                                {!notif.is_read && (
+                                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <Link
                 href="/settings/profile"
