@@ -1,58 +1,98 @@
 'use client';
 
-import { createContext, useCallback, useContext, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useState,
+  type ReactNode,
+} from 'react';
 
 type ToastType = 'success' | 'error' | 'info';
 
 interface ToastItem {
   id: number;
-  message: string;
   type: ToastType;
+  message: string;
 }
 
 interface ToastContextValue {
   showToast: (message: string, type?: ToastType) => void;
+  success: (message: string) => void;
+  error: (message: string) => void;
+  info: (message: string) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-export function ToastProvider({ children }: { children: React.ReactNode }) {
+export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const showToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = Date.now() + Math.random();
-    setToasts((prev) => [...prev, { id, message, type }]);
-
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
+  const removeToast = useCallback((id: number) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const showToast = useCallback(
+    (message: string, type: ToastType = 'info') => {
+      const id = Date.now() + Math.floor(Math.random() * 1000);
+      setToasts((prev) => [...prev, { id, type, message }]);
+
+      setTimeout(() => {
+        removeToast(id);
+      }, 3200);
+    },
+    [removeToast]
+  );
+
+  const success = useCallback(
+    (message: string) => showToast(message, 'success'),
+    [showToast]
+  );
+  const error = useCallback(
+    (message: string) => showToast(message, 'error'),
+    [showToast]
+  );
+  const info = useCallback(
+    (message: string) => showToast(message, 'info'),
+    [showToast]
+  );
+
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={{ showToast, success, error, info }}>
       {children}
 
-      {/* Sağ alt Toast alanı */}
-      <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2">
+      {/* Sağ Alt Toast Konteyneri */}
+      <div className="pointer-events-none fixed right-5 bottom-5 z-50 flex w-full max-w-sm flex-col gap-2.5">
         {toasts.map((toast) => (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg transition ${
+            role="status"
+            className={`pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl transition-all duration-300 ${
               toast.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                ? 'border-emerald-500/40 bg-emerald-950/85 text-emerald-200'
                 : toast.type === 'error'
-                ? 'border-red-200 bg-red-50 text-red-700'
-                : 'border-zinc-200 bg-white text-zinc-800'
+                ? 'border-red-500/40 bg-red-950/85 text-red-200'
+                : 'border-white/15 bg-[#12121a]/90 text-zinc-100'
             }`}
           >
-            <span>
-              {toast.type === 'success'
-                ? '✓'
-                : toast.type === 'error'
-                ? '!'
-                : 'i'}
-            </span>
-            <span>{toast.message}</span>
+            <div className="flex items-center gap-2.5">
+              <span>
+                {toast.type === 'success'
+                  ? '✓'
+                  : toast.type === 'error'
+                  ? '!'
+                  : '✦'}
+              </span>
+              <span>{toast.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeToast(toast.id)}
+              className="text-xs opacity-60 transition hover:opacity-100"
+              aria-label="Bildirimi kapat"
+            >
+              ✕
+            </button>
           </div>
         ))}
       </div>
@@ -63,7 +103,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 export function useToast() {
   const ctx = useContext(ToastContext);
   if (!ctx) {
-    throw new Error('useToast, ToastProvider içinde kullanılmalıdır.');
+    throw new Error('useToast yalnızca ToastProvider içinde kullanılabilir.');
   }
   return ctx;
 }
