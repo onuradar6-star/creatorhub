@@ -1,0 +1,681 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { supabase } from '@/lib/supabase';
+
+interface Profile {
+  id: string;
+  username: string | null;
+  full_name: string | null;
+  avatar_url: string | null;
+}
+
+interface Project {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string | null;
+  category: string | null;
+  demo_url: string | null;
+  github_url: string | null;
+  ai_tools: string[] | null;
+  tags: string[] | null;
+  image_url: string | null;
+  created_at: string;
+  author?: Profile;
+  likesCount: number;
+  commentsCount: number;
+  isLikedByMe: boolean;
+}
+
+type FeedTab = 'latest' | 'trending' | 'following';
+
+export default function FeedPage() {
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [currentProfile, setCurrentProfile] = useState<Profile | null>(null);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [followingIds, setFollowingIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<FeedTab>('latest');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedTool, setSelectedTool] = useState<string | null>(null);
+  const [likingId, setLikingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadFeed() {
+      setLoading(true);
+      setErrorMsg(null);
+
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        let myFollowing: string[] = [];
+        let myLikedProjectIds = new Set<string>();
+
+        if (user) {
+          setCurrentUserId(user.id);
+
+          const { data: myProfile } = await supabase
+            .from('profiles')
+            .select('id, username, full_name, avatar_url')
+            .eq('id', user.id)
+            .single();
+
+          if (myProfile) setCurrentProfile(myProfile);
+
+          // Takip edilenleri çek
+          const { data: followsData } = await supabase
+            .from('follows')
+            .select('following_id')
+            .eq('follower_id', user.id);
+
+          if (followsData) {
+            myFollowing = followsData.map((f) => f.following_id);
+            setFollowingIds(myFollowing);
+          }
+
+          // Kullanıcının beğendiği projeleri çek
+          const { data: myLikes } = await supabase
+            .from('project_likes')
+            .select('project_id')
+            .eq('user_id', user.id);
+
+          if (myLikes) {
+            myLikedProjectIds = new Set(myLikes.map((l) => l.project_id));
+          }
+        }
+
+        // Tüm projeleri çek
+        const { data: projectsData, error: projectsError } = await supabase
+          .from('projects')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(50);
+
+        if (projectsError) throw projectsError;
+
+        const safeProjects = projectsData || [];
+        const userIds = Array.from(new Set(safeProjects.map((p) => p.user_id)));
+        const projectIds = safeProjects.map((p) => p.id);
+
+        // Yazar profillerini çek
+        const profileMap = new Map<string, Profile>();
+        if (userIds.length > 0) {
+          const { data: profilesData } = await supabase
+            .from('profiles')
+            .select('id, username, full_name, avatar_url')
+            .in('id', userIds);
+
+          (profilesData || []).forEach((prof) => profileMap.set(prof.id, prof));
+        }
+
+        // Beğeni sayılarını çek
+        const likesCountMap = new Map<string, number>();
+        if (projectIds.length > 0) {
+          const { data: likesData } = await supabase
+            .from('project_likes')
+            .select('project_id')
+            .in('project_id', projectIds);
+
+          (likesData || []).forEach((like) => {
+            likesCountMap.set(
+              like.project_id,
+              (likesCountMap.get(like.project_id) || 0) + 1
+            );
+          });
+        }
+
+        // Yorum sayılarını çek
+        const commentsCountMap = new Map<string, number>();
+        if (projectIds.length > 0) {
+          const { data: commentsData } = await supabase
+            .from('project_comments')
+            .select('project_id')
+            .in('project_id', projectIds);
+
+          (commentsData || []).forEach((c) => {
+            commentsCountMap.set(
+              c.project_id,
+              (commentsCountMap.get(c.project_id) || 0) + 1
+            );
+          });
+        }
+
+        const merged: Project[] = safeProjects.map((p) => ({
+          ...p,
+          author: profileMap.get(p.user_id),
+          likesCount: likesCountMap.get(p.id) || 0,
+          commentsCount: commentsCountMap.get(p.id) || 0,
+          isLikedByMe: myLikedProjectIds.has(p.id),
+        }));
+
+        setProjects(merged);
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Akış yüklenirken bir hata oluştu.';
+        setErrorMsg(msg);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadFeed();
+  }, []);
+
+  async function handleToggleLike(project: Project) {
+    if (!currentUserId) {
+      alert('Beğenmek için lütfen önce giriş yap.');
+      return;
+    }
+    if (likingId === project.id) return;
+
+    setLikingId(project.id);
+
+    const currentlyLiked = project.isLikedByMe;
+
+    // İyimser (optimistic) arayüz güncellemesi
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === project.id
+          ? {
+              ...p,
+              isLikedByMe: !currentlyLiked,
+              likesCount: Math.max(0, p.likesCount + (currentlyLiked ? -1 : 1)),
+            }
+          : p
+      )
+    );
+
+    if (currentlyLiked) {
+      await supabase
+        .from('project_likes')
+        .delete()
+        .eq('project_id', project.id)
+        .eq('user_id', currentUserId);
+    } else {
+      await supabase.from('project_likes').insert({
+        project_id: project.id,
+        user_id: currentUserId,
+      });
+    }
+
+    setLikingId(null);
+  }
+
+  // Popüler AI araçlarını hesapla
+  const popularTools = useMemo(() => {
+    const counts = new Map<string, number>();
+    projects.forEach((p) => {
+      (p.ai_tools || []).forEach((tool) => {
+        const clean = tool.trim();
+        if (clean) counts.set(clean, (counts.get(clean) || 0) + 1);
+      });
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+  }, [projects]);
+
+  // En çok yorum / etkileşim alan projeler (sağ panel)
+  const activeDiscussions = useMemo(() => {
+    return [...projects]
+      .sort((a, b) => b.commentsCount + b.likesCount - (a.commentsCount + a.likesCount))
+      .slice(0, 4);
+  }, [projects]);
+
+  // Filtrelenmiş ve sıralanmış akış
+  const filteredProjects = useMemo(() => {
+    let list = [...projects];
+
+    if (activeTab === 'following') {
+      list = list.filter((p) => followingIds.includes(p.user_id));
+    } else if (activeTab === 'trending') {
+      list.sort(
+        (a, b) => b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+      );
+    } else {
+      list.sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    }
+
+    if (selectedTool) {
+      list = list.filter((p) =>
+        (p.ai_tools || []).some(
+          (t) => t.toLowerCase() === selectedTool.toLowerCase()
+        )
+      );
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (p) =>
+          p.title.toLowerCase().includes(q) ||
+          (p.description || '').toLowerCase().includes(q) ||
+          (p.ai_tools || []).some((t) => t.toLowerCase().includes(q)) ||
+          (p.author?.username || '').toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }, [projects, activeTab, followingIds, selectedTool, searchQuery]);
+
+  function timeAgo(dateString: string) {
+    const diffMs = Date.now() - new Date(dateString).getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Az önce';
+    if (diffMin < 60) return `${diffMin} dk`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return `${diffHour} sa`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 30) return `${diffDay} gün`;
+    return new Date(dateString).toLocaleDateString('tr-TR');
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
+      {/* Arka Plan Işıltısı */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/12 blur-[120px]" />
+        <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
+      </div>
+
+      {/* 3 Sütunlu Peerlist Tarzı Düzen */}
+      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
+        {/* 1. SOL SÜTUN: Sabit Menü */}
+        <aside className="lg:col-span-3">
+          <div className="sticky top-6 flex h-[calc(100vh-3rem)] flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
+            <div>
+              <Link href="/feed" className="mb-8 flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-sm font-black text-zinc-950">
+                  CH
+                </div>
+                <div>
+                  <span className="block text-base font-bold tracking-tight text-white">
+                    CreatorHub
+                  </span>
+                  <span className="block text-[11px] text-zinc-500">
+                    AI Üretici Topluluğu
+                  </span>
+                </div>
+              </Link>
+
+              <nav className="space-y-1.5">
+                <Link
+                  href="/feed"
+                  className="flex items-center gap-3 rounded-xl bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-white transition"
+                >
+                  <span>⚡</span>
+                  <span>Ana Akış</span>
+                </Link>
+                <Link
+                  href="/explore"
+                  className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                >
+                  <span>🧭</span>
+                  <span>Keşfet</span>
+                </Link>
+                {currentProfile?.username && (
+                  <Link
+                    href={`/${currentProfile.username}`}
+                    className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                  >
+                    <span>👤</span>
+                    <span>Profilim</span>
+                  </Link>
+                )}
+                <Link
+                  href="/settings"
+                  className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-zinc-400 transition hover:bg-white/5 hover:text-white"
+                >
+                  <span>⚙️</span>
+                  <span>Ayarlar</span>
+                </Link>
+              </nav>
+
+              <Link
+                href="/projects/new"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400"
+              >
+                <span>+</span>
+                <span>Proje Paylaş</span>
+              </Link>
+            </div>
+
+            {/* Alt Kullanıcı Özet Kartı */}
+            {currentProfile ? (
+              <Link
+                href={currentProfile.username ? `/${currentProfile.username}` : '/settings'}
+                className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3 transition hover:border-white/20"
+              >
+                {currentProfile.avatar_url ? (
+                  <img
+                    src={currentProfile.avatar_url}
+                    alt={currentProfile.username || 'user'}
+                    className="h-9 w-9 rounded-full border border-white/15 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">
+                    {(currentProfile.username || 'U').charAt(0).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-white">
+                    {currentProfile.full_name || currentProfile.username || 'Üretici'}
+                  </p>
+                  <p className="truncate text-xs text-zinc-400">
+                    @{currentProfile.username || 'profil'}
+                  </p>
+                </div>
+              </Link>
+            ) : (
+              <Link
+                href="/"
+                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-center text-sm font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+              >
+                Giriş Yap
+              </Link>
+            )}
+          </div>
+        </aside>
+
+        {/* 2. ORTA SÜTUN: Canlı Akış */}
+        <main className="space-y-5 lg:col-span-6">
+          {/* Üst Sekmeler */}
+          <div className="sticky top-6 z-20 flex items-center justify-between rounded-2xl border border-white/10 bg-[#0d0d14]/85 p-2 backdrop-blur-xl">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'latest', label: 'En Yeni' },
+                  { id: 'trending', label: 'Trendler' },
+                  { id: 'following', label: 'Takip Ettiklerim' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
+                    activeTab === tab.id
+                      ? 'bg-white/12 text-white'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {selectedTool && (
+              <button
+                type="button"
+                onClick={() => setSelectedTool(null)}
+                className="rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25"
+              >
+                {selectedTool} ✕
+              </button>
+            )}
+          </div>
+
+          {/* Hızlı Paylaşım Kutusu */}
+          <Link
+            href="/projects/new"
+            className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 backdrop-blur-xl transition hover:border-emerald-500/40 hover:bg-white/[0.05]"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-sm">
+                ✨
+              </div>
+              <span className="text-sm text-zinc-400">
+                Bugün hangi AI projesini veya fikrini paylaşıyorsun?
+              </span>
+            </div>
+            <span className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+              Paylaş
+            </span>
+          </Link>
+
+          {/* Durum Mesajları */}
+          {loading && (
+            <div className="space-y-4">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="h-56 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]"
+                />
+              ))}
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
+              {errorMsg}
+            </div>
+          )}
+
+          {!loading && !errorMsg && filteredProjects.length === 0 && (
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center">
+              <p className="text-base font-semibold text-white">
+                {activeTab === 'following'
+                  ? 'Henüz takip ettiğin üreticilerden bir paylaşım yok.'
+                  : 'Bu filtreye uygun proje bulunamadı.'}
+              </p>
+              <p className="mt-1 text-sm text-zinc-400">
+                {activeTab === 'following'
+                  ? 'En Yeni sekmesine geçip yeni üreticiler keşfedebilirsin.'
+                  : 'Arama kelimesini veya seçili AI aracını temizlemeyi dene.'}
+              </p>
+            </div>
+          )}
+
+          {/* Proje Kartları Akışı */}
+          {!loading &&
+            filteredProjects.map((project) => (
+              <article
+                key={project.id}
+                className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
+              >
+                {/* Kart Üstü: Yazar */}
+                <div className="flex items-center justify-between px-5 pt-4 pb-3">
+                  <Link
+                    href={project.author?.username ? `/${project.author.username}` : '#'}
+                    className="flex items-center gap-3"
+                  >
+                    {project.author?.avatar_url ? (
+                      <img
+                        src={project.author.avatar_url}
+                        alt={project.author.username || 'author'}
+                        className="h-9 w-9 rounded-full border border-white/15 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
+                        {(project.author?.username || 'C').charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-white hover:underline">
+                        {project.author?.full_name ||
+                          project.author?.username ||
+                          'Üretici'}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        @{project.author?.username || 'creator'} · {timeAgo(project.created_at)}
+                      </p>
+                    </div>
+                  </Link>
+
+                  {project.category && (
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                      {project.category}
+                    </span>
+                  )}
+                </div>
+
+                {/* Kart İçeriği */}
+                <div className="px-5 pb-4">
+                  <h2 className="text-lg font-bold text-white">{project.title}</h2>
+                  {project.description && (
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
+                      {project.description}
+                    </p>
+                  )}
+
+                  {project.ai_tools && project.ai_tools.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {project.ai_tools.map((tool) => (
+                        <button
+                          key={tool}
+                          type="button"
+                          onClick={() => setSelectedTool(tool)}
+                          className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:bg-indigo-500/20"
+                        >
+                          {tool}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Kapak Görseli */}
+                {project.image_url && (
+                  <div className="px-5 pb-4">
+                    <img
+                      src={project.image_url}
+                      alt={project.title}
+                      className="max-h-96 w-full rounded-xl border border-white/10 object-cover"
+                    />
+                  </div>
+                )}
+
+                {/* Kart Altı: Etkileşim Çubuğu */}
+                <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleLike(project)}
+                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        project.isLikedByMe
+                          ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                          : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
+                      }`}
+                    >
+                      <span>▲</span>
+                      <span>{project.likesCount}</span>
+                    </button>
+
+                    <Link
+                      href={`/projects/${project.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white"
+                    >
+                      <span>💬</span>
+                      <span>{project.commentsCount}</span>
+                    </Link>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {project.github_url && (
+                      <a
+                        href={project.github_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                      >
+                        GitHub
+                      </a>
+                    )}
+                    {project.demo_url && (
+                      <a
+                        href={project.demo_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
+                      >
+                        Demo ↗
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+            ))}
+        </main>
+
+        {/* 3. SAĞ SÜTUN: Arama, Popüler Araçlar & Aktif Tartışmalar */}
+        <aside className="space-y-5 lg:col-span-3">
+          <div className="sticky top-6 space-y-5">
+            {/* Arama */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-xl">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Proje, araç veya @kullanıcı ara..."
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60"
+              />
+            </div>
+
+            {/* Popüler AI Araçları */}
+            {popularTools.length > 0 && (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
+                <h3 className="mb-3 text-sm font-semibold text-white">
+                  Popüler AI Araçları
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {popularTools.map(([tool, count]) => (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() =>
+                        setSelectedTool(selectedTool === tool ? null : tool)
+                      }
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                        selectedTool === tool
+                          ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                          : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
+                      }`}
+                    >
+                      {tool} <span className="text-zinc-500">({count})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Aktif Tartışmalar / Öne Çıkanlar */}
+            {activeDiscussions.length > 0 && (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
+                <h3 className="mb-3.5 text-sm font-semibold text-white">
+                  Öne Çıkan Tartışmalar
+                </h3>
+                <div className="space-y-3.5">
+                  {activeDiscussions.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/projects/${item.id}`}
+                      className="block rounded-xl border border-white/5 bg-black/25 p-3 transition hover:border-white/15"
+                    >
+                      <p className="line-clamp-1 text-sm font-medium text-zinc-100">
+                        {item.title}
+                      </p>
+                      <div className="mt-1.5 flex items-center justify-between text-xs text-zinc-500">
+                        <span>@{item.author?.username || 'creator'}</span>
+                        <span>
+                          ▲ {item.likesCount} · 💬 {item.commentsCount}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
