@@ -202,10 +202,19 @@ export default function FeedPage() {
         .eq('project_id', project.id)
         .eq('user_id', currentUserId);
     } else {
-      await supabase.from('project_likes').insert({
+      const { error } = await supabase.from('project_likes').insert({
         project_id: project.id,
         user_id: currentUserId,
       });
+
+      if (!error && project.user_id !== currentUserId) {
+        await supabase.from('notifications').insert({
+          user_id: project.user_id,
+          actor_id: currentUserId,
+          type: 'like',
+          project_id: project.id,
+        });
+      }
     }
 
     setLikingId(null);
@@ -241,6 +250,14 @@ export default function FeedPage() {
       if (!error) {
         setFollowingIds((prev) => [...prev, targetUserId]);
         toast.success('Üretici takip edildi!');
+
+        if (targetUserId !== currentUserId) {
+          await supabase.from('notifications').insert({
+            user_id: targetUserId,
+            actor_id: currentUserId,
+            type: 'follow',
+          });
+        }
       } else {
         toast.error('Takip edilemedi, tekrar dene.');
       }
