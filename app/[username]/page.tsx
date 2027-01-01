@@ -118,7 +118,7 @@ function ProfileContent() {
       if (uid && uid !== profileData.id) {
         const { data: followRow } = await supabase
           .from('follows')
-          .select('id')
+          .select('follower_id')
           .eq('follower_id', uid)
           .eq('following_id', profileData.id)
           .maybeSingle();
@@ -292,20 +292,24 @@ function ProfileContent() {
     }
     setFollowLoading(true);
     if (isFollowing) {
-      await supabase
+      const { error } = await supabase
         .from('follows')
         .delete()
         .eq('follower_id', currentUserId)
         .eq('following_id', profile.id);
-      setIsFollowing(false);
-      setFollowersCount((prev) => Math.max(0, prev - 1));
+      if (!error) {
+        setIsFollowing(false);
+        setFollowersCount((prev) => Math.max(0, prev - 1));
+      }
     } else {
-      await supabase.from('follows').insert({
+      const { error } = await supabase.from('follows').insert({
         follower_id: currentUserId,
         following_id: profile.id,
       });
-      setIsFollowing(true);
-      setFollowersCount((prev) => prev + 1);
+      if (!error) {
+        setIsFollowing(true);
+        setFollowersCount((prev) => prev + 1);
+      }
     }
     setFollowLoading(false);
   }
