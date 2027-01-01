@@ -390,10 +390,17 @@ function ProjectDetailContent() {
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <nav className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
             <Link
+              href="/feed"
+              className="font-medium transition hover:text-white"
+            >
+              ← Akış
+            </Link>
+            <span className="text-zinc-600">/</span>
+            <Link
               href="/explore"
               className="font-medium transition hover:text-white"
             >
-              ← Keşfet
+              Keşfet
             </Link>
             {project.category && (
               <>
