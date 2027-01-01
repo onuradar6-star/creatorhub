@@ -46,7 +46,9 @@ function ExploreContent() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [projects, setProjects] = useState<ExploreProject[]>([]);
   const [likesCountMap, setLikesCountMap] = useState<Record<string, number>>({});
+  const [commentsCountMap, setCommentsCountMap] = useState<Record<string, number>>({});
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
 
   const [searchQuery, setSearchQuery] = useState(initialQuery);
   const [selectedTool, setSelectedTool] = useState(initialTool);
@@ -112,6 +114,8 @@ function ExploreContent() {
         setProjects(typedProjects);
 
         const projectIds = typedProjects.map((p) => p.id);
+
+        // Beğeniler
         const { data: likesData } = await supabase
           .from('project_likes')
           .select('project_id, user_id')
@@ -123,9 +127,30 @@ function ExploreContent() {
           counts[l.project_id] = (counts[l.project_id] || 0) + 1;
           if (uid && l.user_id === uid) myLikes.add(l.project_id);
         });
-
         setLikesCountMap(counts);
         setLikedIds(myLikes);
+
+        // Yorum sayıları
+        const { data: commentsData } = await supabase
+          .from('project_comments')
+          .select('project_id')
+          .in('project_id', projectIds);
+
+        const cCounts: Record<string, number> = {};
+        commentsData?.forEach((c) => {
+          cCounts[c.project_id] = (cCounts[c.project_id] || 0) + 1;
+        });
+        setCommentsCountMap(cCounts);
+
+        // Kaydedilenler (Bookmark)
+        if (uid) {
+          const { data: bmData } = await supabase
+            .from('project_bookmarks')
+            .select('project_id')
+            .eq('user_id', uid)
+            .in('project_id', projectIds);
+          setBookmarkedIds(new Set(bmData?.map((b) => b.project_id) || []));
+        }
       }
 
       setLoading(false);
@@ -167,11 +192,18 @@ function ExploreContent() {
         ...prev,
         [projectId]: Math.max(0, (prev[projectId] || 1) - 1),
       }));
-      await supabase
+      const { error } = await supabase
         .from('project_likes')
         .delete()
         .eq('project_id', projectId)
         .eq('user_id', currentUserId);
+      if (error) {
+        setLikedIds(new Set(likedIds));
+        setLikesCountMap((prev) => ({
+          ...prev,
+          [projectId]: (prev[projectId] || 0) + 1,
+        }));
+      }
     } else {
       nextLikes.add(projectId);
       setLikedIds(nextLikes);
@@ -179,10 +211,50 @@ function ExploreContent() {
         ...prev,
         [projectId]: (prev[projectId] || 0) + 1,
       }));
-      await supabase.from('project_likes').insert({
+      const { error } = await supabase.from('project_likes').insert({
         project_id: projectId,
         user_id: currentUserId,
       });
+      if (error) {
+        setLikedIds(new Set(likedIds));
+        setLikesCountMap((prev) => ({
+          ...prev,
+          [projectId]: Math.max(0, (prev[projectId] || 1) - 1),
+        }));
+      }
+    }
+  }
+
+  async function handleToggleBookmark(projectId: string) {
+    if (!currentUserId) {
+      alert('Kaydetmek için giriş yapmalısın.');
+      return;
+    }
+
+    const alreadySaved = bookmarkedIds.has(projectId);
+    const nextBm = new Set(bookmarkedIds);
+
+    if (alreadySaved) {
+      nextBm.delete(projectId);
+      setBookmarkedIds(nextBm);
+      const { error } = await supabase
+        .from('project_bookmarks')
+        .delete()
+        .eq('project_id', projectId)
+        .eq('user_id', currentUserId);
+      if (error) {
+        setBookmarkedIds(new Set(bookmarkedIds));
+      }
+    } else {
+      nextBm.add(projectId);
+      setBookmarkedIds(nextBm);
+      const { error } = await supabase.from('project_bookmarks').insert({
+        project_id: projectId,
+        user_id: currentUserId,
+      });
+      if (error) {
+        setBookmarkedIds(new Set(bookmarkedIds));
+      }
     }
   }
 
@@ -267,7 +339,7 @@ function ExploreContent() {
 
           <Link
             href="/projects/new"
-            className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.03] hover:bg-zinc-200 active:scale-[0.98]"
+            className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-black transition hover:scale-[1.03] hover:bg-zinc-200 active:scale-95"
           >
             + Proje Paylaş
           </Link>
@@ -287,7 +359,7 @@ function ExploreContent() {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Aramayı temizle"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-medium text-zinc-400 transition hover:bg-white/10 hover:text-white"
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full px-2 py-0.5 text-xs font-medium text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
             >
               ✕
             </button>
@@ -306,7 +378,7 @@ function ExploreContent() {
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                  className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
                     selectedCategory === cat
                       ? 'border-violet-400/50 bg-violet-500/20 text-white'
                       : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
@@ -321,7 +393,7 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={() => setSortBy('new')}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
                   sortBy === 'new'
                     ? 'bg-white text-black shadow-sm'
                     : 'text-zinc-400 hover:text-white'
@@ -332,7 +404,7 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={() => setSortBy('popular')}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition ${
+                className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition active:scale-95 ${
                   sortBy === 'popular'
                     ? 'bg-white text-black shadow-sm'
                     : 'text-zinc-400 hover:text-white'
@@ -355,7 +427,7 @@ function ExploreContent() {
                   onClick={() =>
                     setSelectedTool((prev) => (prev === tool ? '' : tool))
                   }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition active:scale-95 ${
                     selectedTool === tool
                       ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
                       : 'border-white/[0.07] bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200'
@@ -380,7 +452,7 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="font-medium text-violet-300 transition hover:text-violet-200"
+                className="font-medium text-violet-300 transition hover:text-violet-200 active:scale-95"
               >
                 Filtreleri Temizle
               </button>
@@ -415,7 +487,7 @@ function ExploreContent() {
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="rounded-lg border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/10"
+                className="rounded-lg border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-medium text-white transition hover:bg-white/10 active:scale-95"
               >
                 Tüm Projeleri Göster
               </button>
@@ -425,7 +497,9 @@ function ExploreContent() {
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredAndSorted.map((project) => {
               const isLiked = likedIds.has(project.id);
+              const isSaved = bookmarkedIds.has(project.id);
               const likeCount = likesCountMap[project.id] || 0;
+              const commentCount = commentsCountMap[project.id] || 0;
               const author = project.profiles;
               const tools = project.ai_tools?.filter(Boolean) ?? [];
 
@@ -502,7 +576,7 @@ function ExploreContent() {
                       )}
                     </Link>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-white/[0.07] pt-4">
+                    <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-4">
                       <Link
                         href={author?.username ? `/${author.username}` : '#'}
                         className="flex min-w-0 items-center gap-2 text-xs text-zinc-400 transition hover:text-white"
@@ -523,18 +597,42 @@ function ExploreContent() {
                         </span>
                       </Link>
 
-                      <button
-                        type="button"
-                        onClick={() => handleToggleLike(project.id)}
-                        className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                          isLiked
-                            ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
-                            : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
-                        }`}
-                      >
-                        <span>{isLiked ? '♥' : '♡'}</span>
-                        <span>{likeCount}</span>
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs font-medium text-zinc-400 transition hover:border-white/25 hover:text-white active:scale-95"
+                          title="Yorumlar"
+                        >
+                          <span>💬</span>
+                          <span>{commentCount}</span>
+                        </Link>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleBookmark(project.id)}
+                          className={`rounded-lg border px-2 py-1 text-xs font-medium transition active:scale-95 ${
+                            isSaved
+                              ? 'border-violet-400/40 bg-violet-500/15 text-violet-300'
+                              : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
+                          }`}
+                          title={isSaved ? 'Kaydedildi' : 'Kaydet'}
+                        >
+                          {isSaved ? '🔖' : '☆'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLike(project.id)}
+                          className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition active:scale-95 ${
+                            isLiked
+                              ? 'border-rose-500/30 bg-rose-500/10 text-rose-400'
+                              : 'border-white/10 bg-white/[0.03] text-zinc-400 hover:border-white/25 hover:text-white'
+                          }`}
+                        >
+                          <span>{isLiked ? '♥' : '♡'}</span>
+                          <span>{likeCount}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </article>
