@@ -503,7 +503,7 @@ export default function FeedPage() {
         <div className="absolute bottom-0 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
       </div>
 
-      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-4 pt-6 pb-24 sm:px-6 sm:pb-6 lg:grid-cols-12">
+      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-5 px-3 pt-4 pb-24 sm:gap-6 sm:px-6 sm:pt-6 sm:pb-6 lg:grid-cols-12">
         {/* 1. SOL SÜTUN: Sabit Menü */}
         <aside className="hidden lg:col-span-3 lg:block">
           <div className="sticky top-6 flex h-[calc(100vh-3rem)] flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
@@ -581,7 +581,13 @@ export default function FeedPage() {
                   />
                 ) : (
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-300">
-                    {(currentProfile.username || 'U').charAt(0).toUpperCase()}
+                    {(
+                      currentProfile.display_name ||
+                      currentProfile.username ||
+                      'U'
+                    )
+                      .charAt(0)
+                      .toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0">
@@ -607,16 +613,16 @@ export default function FeedPage() {
         </aside>
 
         {/* 2. ORTA SÜTUN: Canlı Akış */}
-        <main className="space-y-5 lg:col-span-6">
+        <main className="space-y-3.5 sm:space-y-5 lg:col-span-6">
           {/* Günün Öne Çıkan Projesi Vitrini */}
           {!loading &&
             featuredProject &&
             !searchQuery.trim() &&
             !selectedTool &&
             activeTab !== 'following' && (
-              <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-indigo-500/[0.08] p-5 backdrop-blur-xl">
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-300">
+              <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-indigo-500/[0.08] p-4 backdrop-blur-xl sm:p-5">
+                <div className="mb-2.5 flex items-center justify-between sm:mb-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-300 sm:px-3 sm:py-1">
                     <span>✦</span>
                     <span>Günün Öne Çıkan Projesi</span>
                   </span>
@@ -626,7 +632,7 @@ export default function FeedPage() {
                   </span>
                 </div>
 
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                   {featuredProject.image_url && (
                     <Link
                       href={`/projects/${featuredProject.id}`}
@@ -635,14 +641,14 @@ export default function FeedPage() {
                       <img
                         src={featuredProject.image_url}
                         alt={featuredProject.title}
-                        className="h-40 w-full object-cover transition duration-300 hover:scale-105 sm:h-full"
+                        className="h-36 w-full object-cover transition duration-300 hover:scale-105 sm:h-full"
                       />
                     </Link>
                   )}
 
                   <div className="min-w-0 flex-1">
                     <Link href={`/projects/${featuredProject.id}`}>
-                      <h2 className="truncate text-lg font-bold text-white transition hover:text-emerald-300">
+                      <h2 className="truncate text-base font-bold text-white transition hover:text-emerald-300 sm:text-lg">
                         {featuredProject.title}
                       </h2>
                     </Link>
@@ -652,7 +658,7 @@ export default function FeedPage() {
                       </p>
                     )}
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="mt-2.5 flex items-center justify-between gap-2 sm:mt-3">
                       <Link
                         href={
                           featuredProject.author?.username
@@ -675,8 +681,8 @@ export default function FeedPage() {
               </section>
             )}
 
-          {/* Üst 5'li Akış Sekmeleri */}
-          <div className="sticky top-16 z-20 rounded-2xl border border-white/10 bg-[#0d0d14]/90 p-1.5 backdrop-blur-xl sm:p-2 lg:top-6">
+          {/* Üst 5'li Akış Sekmeleri (Üst bara tam yapışık) */}
+          <div className="sticky top-14 z-30 -mx-3 border-b border-white/10 bg-[#0a0a0f]/95 px-3 py-2 backdrop-blur-md sm:top-16 sm:mx-0 sm:rounded-2xl sm:border sm:bg-[#0d0d14]/90 sm:p-2 lg:top-6">
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FEED_TABS.map((tab) => (
                 <button
@@ -714,28 +720,28 @@ export default function FeedPage() {
           {/* Hızlı Paylaşım Kutusu */}
           <Link
             href="/projects/new"
-            className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-5 py-4 backdrop-blur-xl transition hover:border-emerald-500/40 hover:bg-white/[0.05]"
+            className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur-xl transition hover:border-emerald-500/40 hover:bg-white/[0.05] active:scale-[0.99] sm:px-5 sm:py-4"
           >
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm sm:h-9 sm:w-9">
                 ✨
               </div>
-              <span className="text-xs text-zinc-400 sm:text-sm">
-                Bugün hangi AI projesini veya fikrini paylaşıyorsun?
+              <span className="truncate text-xs text-zinc-400 sm:text-sm">
+                Bugün hangi AI projesini paylaşıyorsun?
               </span>
             </div>
-            <span className="shrink-0 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+            <span className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-emerald-400">
               Paylaş
             </span>
           </Link>
 
           {/* Durum Mesajları */}
           {loading && (
-            <div className="space-y-4">
+            <div className="space-y-3.5 sm:space-y-4">
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-56 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03]"
+                  className="h-48 animate-pulse rounded-2xl border border-white/5 bg-white/[0.03] sm:h-56"
                 />
               ))}
             </div>
@@ -748,7 +754,7 @@ export default function FeedPage() {
           )}
 
           {!loading && !errorMsg && filteredProjects.length === 0 && (
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center sm:p-10">
               <p className="text-base font-semibold text-white">
                 {activeTab === 'following'
                   ? 'Henüz takip ettiğin üreticilerden bir paylaşım yok.'
@@ -774,24 +780,28 @@ export default function FeedPage() {
                   key={project.id}
                   className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
                 >
-                  <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+                  <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3">
                     <Link
                       href={
                         project.author?.username
                           ? `/${project.author.username}`
                           : '#'
                       }
-                      className="flex min-w-0 items-center gap-3"
+                      className="flex min-w-0 items-center gap-2.5 sm:gap-3"
                     >
                       {project.author?.avatar_url ? (
                         <img
                           src={project.author.avatar_url}
                           alt={project.author.username || 'author'}
-                          className="h-9 w-9 shrink-0 rounded-full border border-white/15 object-cover"
+                          className="h-8 w-8 shrink-0 rounded-full border border-white/15 object-cover sm:h-9 sm:w-9"
                         />
                       ) : (
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
-                          {(project.author?.username || 'C')
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300 sm:h-9 sm:w-9">
+                          {(
+                            project.author?.display_name ||
+                            project.author?.username ||
+                            'C'
+                          )
                             .charAt(0)
                             .toUpperCase()}
                         </div>
@@ -802,52 +812,51 @@ export default function FeedPage() {
                             project.author?.username ||
                             'Üretici'}
                         </p>
-                        <p className="truncate text-xs text-zinc-500">
+                        <p className="truncate text-[11px] text-zinc-500 sm:text-xs">
                           @{project.author?.username || 'creator'} ·{' '}
                           {timeAgo(project.created_at)}
                         </p>
                       </div>
                     </Link>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      {canFollowAuthor && (
-                        <button
-                          type="button"
-                          onClick={() => handleQuickFollow(project.user_id)}
-                          disabled={togglingFollowId === project.user_id}
-                          className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95 disabled:opacity-50"
-                        >
-                          + Takip
-                        </button>
-                      )}
-                      {project.category && (
-                        <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                          {project.category}
-                        </span>
-                      )}
-                    </div>
+                    {canFollowAuthor && (
+                      <button
+                        type="button"
+                        onClick={() => handleQuickFollow(project.user_id)}
+                        disabled={togglingFollowId === project.user_id}
+                        className="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95 disabled:opacity-50"
+                      >
+                        + Takip
+                      </button>
+                    )}
                   </div>
 
-                  <div className="px-5 pb-4">
+                  <div className="px-4 pb-3 sm:px-5 sm:pb-4">
+                    {project.category && (
+                      <span className="mb-1.5 inline-block rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-zinc-300 sm:mb-2 sm:text-[11px]">
+                        {project.category}
+                      </span>
+                    )}
+
                     <Link href={`/projects/${project.id}`}>
-                      <h2 className="text-lg font-bold text-white transition hover:text-emerald-300">
+                      <h2 className="text-base font-bold text-white transition hover:text-emerald-300 sm:text-lg">
                         {project.title}
                       </h2>
                     </Link>
                     {project.description && (
-                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-zinc-300">
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-300 sm:mt-1.5 sm:line-clamp-3 sm:text-sm">
                         {project.description}
                       </p>
                     )}
 
                     {project.ai_tools && project.ai_tools.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 sm:mt-3">
                         {project.ai_tools.map((tool) => (
                           <button
                             key={tool}
                             type="button"
                             onClick={() => setSelectedTool(tool)}
-                            className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:bg-indigo-500/20"
+                            className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-300 transition hover:bg-indigo-500/20 sm:text-[11px]"
                           >
                             {tool}
                           </button>
@@ -859,25 +868,25 @@ export default function FeedPage() {
                   {project.image_url && (
                     <Link
                       href={`/projects/${project.id}`}
-                      className="block px-5 pb-4"
+                      className="block px-4 pb-3 sm:px-5 sm:pb-4"
                     >
                       <div className="overflow-hidden rounded-xl border border-white/10">
                         <img
                           src={project.image_url}
                           alt={project.title}
                           loading="lazy"
-                          className="max-h-96 w-full object-cover transition duration-300 hover:scale-[1.02]"
+                          className="max-h-72 w-full object-cover transition duration-300 hover:scale-[1.02] sm:max-h-96"
                         />
                       </div>
                     </Link>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       <button
                         type="button"
                         onClick={() => handleToggleLike(project)}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition active:scale-95 sm:px-3 sm:py-1.5 ${
                           project.isLikedByMe
                             ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                             : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
@@ -889,7 +898,7 @@ export default function FeedPage() {
 
                       <Link
                         href={`/projects/${project.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95 sm:px-3 sm:py-1.5"
                       >
                         <span>💬</span>
                         <span>{project.commentsCount}</span>
@@ -898,7 +907,7 @@ export default function FeedPage() {
                       <button
                         type="button"
                         onClick={() => handleShareProject(project.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95 sm:px-3 sm:py-1.5"
                       >
                         <span>{copiedId === project.id ? '✓' : '↗'}</span>
                         <span className="hidden sm:inline">
@@ -907,13 +916,13 @@ export default function FeedPage() {
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5 sm:gap-2">
                       {project.github_url && (
                         <a
                           href={project.github_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                          className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white sm:px-3 sm:py-1.5"
                         >
                           GitHub
                         </a>
@@ -923,7 +932,7 @@ export default function FeedPage() {
                           href={project.demo_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
+                          className="rounded-xl bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30 sm:px-3 sm:py-1.5"
                         >
                           Demo ↗
                         </a>
@@ -987,7 +996,13 @@ export default function FeedPage() {
                           />
                         ) : (
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
-                            {(profile.username || 'C').charAt(0).toUpperCase()}
+                            {(
+                              profile.display_name ||
+                              profile.username ||
+                              'C'
+                            )
+                              .charAt(0)
+                              .toUpperCase()}
                           </div>
                         )}
                         <div className="min-w-0">
