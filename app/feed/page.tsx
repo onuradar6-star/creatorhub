@@ -642,24 +642,6 @@ export default function FeedPage() {
             )}
           </div>
 
-          {/* Hızlı Paylaşım Kutusu */}
-          <Link
-            href="/projects/new"
-            className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur-xl transition hover:border-emerald-500/40 hover:bg-white/[0.05] active:scale-[0.99] sm:px-5 sm:py-4"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-sm sm:h-9 sm:w-9">
-                ✨
-              </div>
-              <span className="truncate text-xs text-zinc-400 sm:text-sm">
-                Bugün hangi AI projesini paylaşıyorsun?
-              </span>
-            </div>
-            <span className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 shadow-sm transition hover:bg-emerald-400">
-              Paylaş
-            </span>
-          </Link>
-
           {/* Durum Mesajları */}
           {loading && (
             <div className="space-y-3.5 sm:space-y-4">
