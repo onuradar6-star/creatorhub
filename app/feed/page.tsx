@@ -394,14 +394,6 @@ export default function FeedPage() {
     return score;
   }
 
-  // Günün Öne Çıkan Projesi (Vitrin)
-  const featuredProject = useMemo(() => {
-    if (projects.length === 0) return null;
-    return [...projects].sort(
-      (a, b) => getRisingScore(b) - getRisingScore(a)
-    )[0];
-  }, [projects]);
-
   const filteredProjects = useMemo(() => {
     let list = [...projects];
 
@@ -614,73 +606,6 @@ export default function FeedPage() {
 
         {/* 2. ORTA SÜTUN: Canlı Akış */}
         <main className="space-y-3.5 sm:space-y-5 lg:col-span-6">
-          {/* Günün Öne Çıkan Projesi Vitrini */}
-          {!loading &&
-            featuredProject &&
-            !searchQuery.trim() &&
-            !selectedTool &&
-            activeTab !== 'following' && (
-              <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-indigo-500/[0.08] p-4 backdrop-blur-xl sm:p-5">
-                <div className="mb-2.5 flex items-center justify-between sm:mb-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-300 sm:px-3 sm:py-1">
-                    <span>✦</span>
-                    <span>Günün Öne Çıkan Projesi</span>
-                  </span>
-                  <span className="text-xs text-zinc-400">
-                    ▲ {featuredProject.likesCount} · 💬{' '}
-                    {featuredProject.commentsCount}
-                  </span>
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-                  {featuredProject.image_url && (
-                    <Link
-                      href={`/projects/${featuredProject.id}`}
-                      className="block shrink-0 overflow-hidden rounded-xl border border-white/10 sm:h-28 sm:w-44"
-                    >
-                      <img
-                        src={featuredProject.image_url}
-                        alt={featuredProject.title}
-                        className="h-36 w-full object-cover transition duration-300 hover:scale-105 sm:h-full"
-                      />
-                    </Link>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/projects/${featuredProject.id}`}>
-                      <h2 className="truncate text-base font-bold text-white transition hover:text-emerald-300 sm:text-lg">
-                        {featuredProject.title}
-                      </h2>
-                    </Link>
-                    {featuredProject.description && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-300">
-                        {featuredProject.description}
-                      </p>
-                    )}
-
-                    <div className="mt-2.5 flex items-center justify-between gap-2 sm:mt-3">
-                      <Link
-                        href={
-                          featuredProject.author?.username
-                            ? `/${featuredProject.author.username}`
-                            : '#'
-                        }
-                        className="truncate text-xs text-zinc-400 hover:text-white"
-                      >
-                        @{featuredProject.author?.username || 'creator'}
-                      </Link>
-                      <Link
-                        href={`/projects/${featuredProject.id}`}
-                        className="shrink-0 rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
-                      >
-                        İncele →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )}
-
           {/* Üst 5'li Akış Sekmeleri (Üst bara tam yapışık) */}
           <div className="sticky top-14 z-30 -mx-3 border-b border-white/10 bg-[#0a0a0f]/95 px-3 py-2 backdrop-blur-md sm:top-16 sm:mx-0 sm:rounded-2xl sm:border sm:bg-[#0d0d14]/90 sm:p-2 lg:top-6">
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
