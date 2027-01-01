@@ -18,15 +18,14 @@ type Project = {
   avatar_url: string | null;
 };
 
+// /explore sayfasıyla birebir uyumlu kategoriler
 const CATEGORIES = [
-  { name: 'LLM & Ajanlar', icon: '✦', value: 'LLM & Ajanlar' },
-  { name: 'Görsel Üretim', icon: '◈', value: 'Görsel Üretim' },
-  { name: 'Ses & Müzik AI', icon: '♫', value: 'Ses & Müzik AI' },
-  { name: 'Bilgisayarlı Görü', icon: '◎', value: 'Bilgisayarlı Görü' },
-  { name: 'Otomasyon', icon: '⌘', value: 'Otomasyon Araçları' },
-  { name: 'Kod Asistanları', icon: '</>', value: 'Kod Asistanları' },
-  { name: 'Veri Analitiği', icon: '▥', value: 'Veri Analitiği' },
-  { name: 'Açık Kaynak Modeller', icon: '⬡', value: 'Açık Kaynak Modeller' },
+  { name: 'Web / SaaS', icon: '◈', value: 'Web / SaaS' },
+  { name: 'Görsel / Tasarım AI', icon: '✦', value: 'Görsel / Tasarım AI' },
+  { name: 'Video & Ses AI', icon: '♫', value: 'Video & Ses AI' },
+  { name: 'Otomasyon / Agent', icon: '⌘', value: 'Otomasyon / Agent' },
+  { name: 'Mobil Uygulama', icon: '◎', value: 'Mobil Uygulama' },
+  { name: 'Açık Kaynak / Kod', icon: '</>', value: 'Açık Kaynak / Kod' },
 ];
 
 function formatDate(date: string) {
@@ -334,10 +333,10 @@ export default function HomePage() {
 
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link
-              href="/explore"
+              href={user ? '/feed' : '/explore'}
               className="group inline-flex items-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-semibold text-black transition hover:scale-[1.03] hover:bg-zinc-200 active:scale-[0.98]"
             >
-              <span>Projeleri keşfet</span>
+              <span>{user ? 'Canlı Akışa Git' : 'Projeleri keşfet'}</span>
               <span className="transition-transform group-hover:translate-x-1">
                 →
               </span>
@@ -359,7 +358,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-[#050507] to-transparent" />
 
         <div className="animate-marquee">
-          {[...CATEGORIES, ...CATEGORIES].map((cat, idx) => (
+          {[...CATEGORIES, ...CATEGORIES, ...CATEGORIES].map((cat, idx) => (
             <Link
               key={`${cat.value}-${idx}`}
               href={`/explore?category=${encodeURIComponent(cat.value)}`}
@@ -384,7 +383,7 @@ export default function HomePage() {
             </p>
             <button
               onClick={() => setReloadKey((key) => key + 1)}
-              className="mt-5 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200"
+              className="mt-5 rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 active:scale-95"
             >
               Tekrar dene
             </button>
@@ -417,7 +416,7 @@ export default function HomePage() {
             </p>
             <Link
               href={user ? '/projects/new' : '/auth'}
-              className="mt-6 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200"
+              className="mt-6 inline-flex rounded-xl bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200 active:scale-95"
             >
               İlk projeyi paylaş →
             </Link>
@@ -441,7 +440,7 @@ export default function HomePage() {
               <SectionHeading
                 title="Popüler projeler"
                 description="Topluluğun en çok beğendiği çalışmalar."
-                href="/explore"
+                href="/explore?sort=popular"
               />
               <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
                 {popularProjects.map((project) => (
@@ -461,12 +460,12 @@ export default function HomePage() {
             description="AI dünyasının farklı alanlarında üretilen projelere göz at."
           />
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {CATEGORIES.map((category) => (
               <Link
                 key={category.value}
                 href={`/explore?category=${encodeURIComponent(category.value)}`}
-                className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#101014]/90 p-4 transition hover:-translate-y-0.5 hover:border-violet-400/35 hover:bg-violet-500/[0.06]"
+                className="group flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#101014]/90 p-4 transition hover:-translate-y-0.5 hover:border-violet-400/35 hover:bg-violet-500/[0.06] active:scale-[0.98]"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-sm font-semibold text-violet-300 transition group-hover:scale-110">
                   {category.icon}
