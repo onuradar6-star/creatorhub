@@ -176,6 +176,23 @@ function ExploreContent() {
       .map(([name]) => name);
   }, [projects]);
 
+  // Günün Öne Çıkan Projesi (Vitrin)
+  const featuredProject = useMemo(() => {
+    if (projects.length === 0) return null;
+    return [...projects].sort((a, b) => {
+      const score = (p: ExploreProject) => {
+        const hoursOld = Math.max(
+          0,
+          (Date.now() - new Date(p.created_at).getTime()) / 3600000
+        );
+        const likes = likesCountMap[p.id] || 0;
+        const comments = commentsCountMap[p.id] || 0;
+        return (likes + comments * 2 + 1) / Math.pow(hoursOld + 2, 1.5);
+      };
+      return score(b) - score(a);
+    })[0];
+  }, [projects, likesCountMap, commentsCountMap]);
+
   async function handleToggleLike(projectId: string) {
     if (!currentUserId) {
       alert('Beğenmek için giriş yapmalısın.');
@@ -344,6 +361,69 @@ function ExploreContent() {
             + Proje Paylaş
           </Link>
         </div>
+
+        {/* Günün Öne Çıkan Projesi Vitrini */}
+        {!loading && featuredProject && !hasActiveFilters && (
+          <section className="relative overflow-hidden rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/[0.08] via-white/[0.03] to-indigo-500/[0.08] p-4 backdrop-blur-xl sm:p-5">
+            <div className="mb-2.5 flex items-center justify-between sm:mb-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-emerald-300 sm:px-3 sm:py-1">
+                <span>✦</span>
+                <span>Günün Öne Çıkan Projesi</span>
+              </span>
+              <span className="text-xs text-zinc-400">
+                ▲ {likesCountMap[featuredProject.id] || 0} · 💬{' '}
+                {commentsCountMap[featuredProject.id] || 0}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+              {featuredProject.image_url && (
+                <Link
+                  href={`/projects/${featuredProject.id}`}
+                  className="block shrink-0 overflow-hidden rounded-xl border border-white/10 sm:h-32 sm:w-52"
+                >
+                  <img
+                    src={featuredProject.image_url}
+                    alt={featuredProject.title}
+                    className="h-40 w-full object-cover transition duration-300 hover:scale-105 sm:h-full"
+                  />
+                </Link>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <Link href={`/projects/${featuredProject.id}`}>
+                  <h2 className="truncate text-lg font-bold text-white transition hover:text-emerald-300 sm:text-xl">
+                    {featuredProject.title}
+                  </h2>
+                </Link>
+                {featuredProject.description && (
+                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-zinc-300 sm:text-sm">
+                    {featuredProject.description}
+                  </p>
+                )}
+
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <Link
+                    href={
+                      featuredProject.profiles?.username
+                        ? `/${featuredProject.profiles.username}`
+                        : '#'
+                    }
+                    className="truncate text-xs text-zinc-400 hover:text-white"
+                  >
+                    @{featuredProject.profiles?.username || 'creator'}
+                  </Link>
+                  <Link
+                    href={`/projects/${featuredProject.id}`}
+                    className="shrink-0 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+                  >
+                    İncele →
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         <div className="relative">
           <input
@@ -589,7 +669,13 @@ function ExploreContent() {
                           />
                         ) : (
                           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-[10px] font-bold text-violet-300">
-                            {(author?.username || '?').charAt(0).toUpperCase()}
+                            {(
+                              author?.display_name ||
+                              author?.username ||
+                              '?'
+                            )
+                              .charAt(0)
+                              .toUpperCase()}
                           </div>
                         )}
                         <span className="truncate font-medium">
