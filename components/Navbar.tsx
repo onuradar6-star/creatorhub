@@ -248,19 +248,6 @@ export default function Navbar() {
     }
   }
 
-  async function handleLogout() {
-    await supabase.auth.signOut();
-    setIsLoggedIn(false);
-    setUserId(null);
-    setUsername(null);
-    setAvatarUrl(null);
-    setNotifications([]);
-    setUnreadCount(0);
-    setIsNotifOpen(false);
-    router.push('/explore');
-    router.refresh();
-  }
-
   function timeAgo(dateString: string) {
     const diffMs = Date.now() - new Date(dateString).getTime();
     const diffMin = Math.floor(diffMs / 60000);
@@ -513,14 +500,6 @@ export default function Navbar() {
                     <span>Profilim</span>
                   </Link>
                 )}
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-red-500/15 hover:text-red-400"
-                >
-                  Çıkış
-                </button>
               </>
             ) : (
               <Link
