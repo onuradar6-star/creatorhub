@@ -30,7 +30,15 @@ interface Project {
   isLikedByMe: boolean;
 }
 
-type FeedTab = 'latest' | 'trending' | 'following';
+type FeedTab = 'for_you' | 'following' | 'popular' | 'latest' | 'rising';
+
+const FEED_TABS: { id: FeedTab; label: string }[] = [
+  { id: 'for_you', label: 'Sana Özel' },
+  { id: 'following', label: 'Takip Edilenler' },
+  { id: 'popular', label: 'Popüler' },
+  { id: 'latest', label: 'En Yeniler' },
+  { id: 'rising', label: 'Yükselenler' },
+];
 
 export default function FeedPage() {
   const toast = useToast();
@@ -43,11 +51,12 @@ export default function FeedPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState<FeedTab>('latest');
+  const [activeTab, setActiveTab] = useState<FeedTab>('for_you');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTool, setSelectedTool] = useState<string | null>(null);
   const [likingId, setLikingId] = useState<string | null>(null);
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadFeed() {
@@ -161,7 +170,10 @@ export default function FeedPage() {
 
         setProjects(merged);
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : 'Akış yüklenirken bir hata oluştu.';
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Akış yüklenirken bir hata oluştu.';
         setErrorMsg(msg);
       } finally {
         setLoading(false);
@@ -266,6 +278,40 @@ export default function FeedPage() {
     setTogglingFollowId(null);
   }
 
+  async function handleShareProject(projectId: string) {
+    try {
+      const shareUrl = `${window.location.origin}/projects/${projectId}`;
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedId(projectId);
+      toast.success('Proje bağlantısı kopyalandı!');
+      setTimeout(() => {
+        setCopiedId((prev) => (prev === projectId ? null : prev));
+      }, 2000);
+    } catch {
+      toast.error('Bağlantı kopyalanamadı.');
+    }
+  }
+
+  // Kullanıcının beğendiği projelerden ilgi duyduğu kategori ve AI araçlarını çıkar
+  const userInterests = useMemo(() => {
+    const categories = new Map<string, number>();
+    const tools = new Map<string, number>();
+
+    projects.forEach((p) => {
+      if (!p.isLikedByMe) return;
+      if (p.category) {
+        const key = p.category.toLowerCase();
+        categories.set(key, (categories.get(key) || 0) + 1);
+      }
+      (p.ai_tools || []).forEach((t) => {
+        const key = t.trim().toLowerCase();
+        if (key) tools.set(key, (tools.get(key) || 0) + 1);
+      });
+    });
+
+    return { categories, tools };
+  }, [projects]);
+
   // Önerilen üreticiler (Kimi Takip Etmeli?)
   const suggestedCreators = useMemo(() => {
     const map = new Map<string, { profile: Profile; projectCount: number }>();
@@ -302,9 +348,46 @@ export default function FeedPage() {
   // En çok yorum / etkileşim alan projeler (sağ panel)
   const activeDiscussions = useMemo(() => {
     return [...projects]
-      .sort((a, b) => b.commentsCount + b.likesCount - (a.commentsCount + a.likesCount))
+      .sort(
+        (a, b) =>
+          b.commentsCount + b.likesCount - (a.commentsCount + a.likesCount)
+      )
       .slice(0, 4);
   }, [projects]);
+
+  // Akıllı sıralama skorları
+  function getRisingScore(p: Project) {
+    const hoursOld = Math.max(
+      0,
+      (Date.now() - new Date(p.created_at).getTime()) / 3600000
+    );
+    const engagement = p.likesCount + p.commentsCount * 2;
+    return (engagement + 1) / Math.pow(hoursOld + 2, 1.5);
+  }
+
+  function getForYouScore(p: Project) {
+    let score = getRisingScore(p) * 10;
+
+    if (followingIds.includes(p.user_id)) {
+      score += 8;
+    }
+
+    if (p.category) {
+      const catWeight = userInterests.categories.get(p.category.toLowerCase()) || 0;
+      score += catWeight * 2.5;
+    }
+
+    (p.ai_tools || []).forEach((t) => {
+      const toolWeight = userInterests.tools.get(t.trim().toLowerCase()) || 0;
+      score += toolWeight * 1.5;
+    });
+
+    const hoursOld =
+      (Date.now() - new Date(p.created_at).getTime()) / 3600000;
+    if (hoursOld < 24) score += 2;
+
+    return score;
+  }
 
   // Filtrelenmiş ve sıralanmış akış
   const filteredProjects = useMemo(() => {
@@ -312,13 +395,23 @@ export default function FeedPage() {
 
     if (activeTab === 'following') {
       list = list.filter((p) => followingIds.includes(p.user_id));
-    } else if (activeTab === 'trending') {
       list.sort(
-        (a, b) => b.likesCount + b.commentsCount - (a.likesCount + a.commentsCount)
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
+    } else if (activeTab === 'popular') {
+      list.sort(
+        (a, b) =>
+          b.likesCount + b.commentsCount * 2 - (a.likesCount + a.commentsCount * 2)
+      );
+    } else if (activeTab === 'rising') {
+      list.sort((a, b) => getRisingScore(b) - getRisingScore(a));
+    } else if (activeTab === 'for_you') {
+      list.sort((a, b) => getForYouScore(b) - getForYouScore(a));
     } else {
       list.sort(
-        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        (a, b) =>
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       );
     }
 
@@ -342,7 +435,14 @@ export default function FeedPage() {
     }
 
     return list;
-  }, [projects, activeTab, followingIds, selectedTool, searchQuery]);
+  }, [
+    projects,
+    activeTab,
+    followingIds,
+    selectedTool,
+    searchQuery,
+    userInterests,
+  ]);
 
   function timeAgo(dateString: string) {
     const diffMs = Date.now() - new Date(dateString).getTime();
@@ -365,9 +465,9 @@ export default function FeedPage() {
       </div>
 
       {/* 3 Sütunlu Peerlist Tarzı Düzen */}
-      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
+      <div className="relative mx-auto grid max-w-[1380px] grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         {/* 1. SOL SÜTUN: Sabit Menü */}
-        <aside className="lg:col-span-3">
+        <aside className="hidden lg:col-span-3 lg:block">
           <div className="sticky top-6 flex h-[calc(100vh-3rem)] flex-col justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl">
             <div>
               <Link href="/feed" className="mb-8 flex items-center gap-2.5">
@@ -429,7 +529,11 @@ export default function FeedPage() {
             {/* Alt Kullanıcı Özet Kartı */}
             {currentProfile ? (
               <Link
-                href={currentProfile.username ? `/${currentProfile.username}` : '/settings/profile'}
+                href={
+                  currentProfile.username
+                    ? `/${currentProfile.username}`
+                    : '/settings/profile'
+                }
                 className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 p-3 transition hover:border-white/20"
               >
                 {currentProfile.avatar_url ? (
@@ -445,7 +549,9 @@ export default function FeedPage() {
                 )}
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-white">
-                    {currentProfile.display_name || currentProfile.username || 'Üretici'}
+                    {currentProfile.display_name ||
+                      currentProfile.username ||
+                      'Üretici'}
                   </p>
                   <p className="truncate text-xs text-zinc-400">
                     @{currentProfile.username || 'profil'}
@@ -465,24 +571,18 @@ export default function FeedPage() {
 
         {/* 2. ORTA SÜTUN: Canlı Akış */}
         <main className="space-y-5 lg:col-span-6">
-          {/* Üst Sekmeler */}
-          <div className="sticky top-6 z-20 flex items-center justify-between rounded-2xl border border-white/10 bg-[#0d0d14]/85 p-2 backdrop-blur-xl">
-            <div className="flex items-center gap-1">
-              {(
-                [
-                  { id: 'latest', label: 'En Yeni' },
-                  { id: 'trending', label: 'Trendler' },
-                  { id: 'following', label: 'Takip Ettiklerim' },
-                ] as const
-              ).map((tab) => (
+          {/* Üst 5'li Akış Sekmeleri */}
+          <div className="sticky top-6 z-20 rounded-2xl border border-white/10 bg-[#0d0d14]/85 p-2 backdrop-blur-xl">
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {FEED_TABS.map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-xl px-4 py-2 text-sm font-medium transition active:scale-95 ${
+                  className={`shrink-0 rounded-xl px-3.5 py-2 text-xs font-medium transition active:scale-95 sm:text-sm ${
                     activeTab === tab.id
-                      ? 'bg-white/12 text-white'
-                      : 'text-zinc-400 hover:text-white'
+                      ? 'bg-white/15 text-white'
+                      : 'text-zinc-400 hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -491,13 +591,19 @@ export default function FeedPage() {
             </div>
 
             {selectedTool && (
-              <button
-                type="button"
-                onClick={() => setSelectedTool(null)}
-                className="rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25"
-              >
-                {selectedTool} ✕
-              </button>
+              <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2">
+                <span className="text-xs text-zinc-400">
+                  Filtrelenen araç:{' '}
+                  <strong className="text-indigo-300">{selectedTool}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTool(null)}
+                  className="rounded-lg border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-xs font-medium text-indigo-300 hover:bg-indigo-500/25"
+                >
+                  Temizle ✕
+                </button>
+              </div>
             )}
           </div>
 
@@ -514,7 +620,7 @@ export default function FeedPage() {
                 Bugün hangi AI projesini veya fikrini paylaşıyorsun?
               </span>
             </div>
-            <span className="rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+            <span className="shrink-0 rounded-lg bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300">
               Paylaş
             </span>
           </Link>
@@ -554,139 +660,179 @@ export default function FeedPage() {
 
           {/* Proje Kartları Akışı */}
           {!loading &&
-            filteredProjects.map((project) => (
-              <article
-                key={project.id}
-                className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
-              >
-                {/* Kart Üstü: Yazar */}
-                <div className="flex items-center justify-between px-5 pt-4 pb-3">
-                  <Link
-                    href={project.author?.username ? `/${project.author.username}` : '#'}
-                    className="flex items-center gap-3"
-                  >
-                    {project.author?.avatar_url ? (
-                      <img
-                        src={project.author.avatar_url}
-                        alt={project.author.username || 'author'}
-                        className="h-9 w-9 rounded-full border border-white/15 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
-                        {(project.author?.username || 'C').charAt(0).toUpperCase()}
+            filteredProjects.map((project) => {
+              const canFollowAuthor =
+                currentUserId !== project.user_id &&
+                !followingIds.includes(project.user_id);
+
+              return (
+                <article
+                  key={project.id}
+                  className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
+                >
+                  {/* Kart Üstü: Yazar + Hızlı Takip */}
+                  <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+                    <Link
+                      href={
+                        project.author?.username
+                          ? `/${project.author.username}`
+                          : '#'
+                      }
+                      className="flex min-w-0 items-center gap-3"
+                    >
+                      {project.author?.avatar_url ? (
+                        <img
+                          src={project.author.avatar_url}
+                          alt={project.author.username || 'author'}
+                          className="h-9 w-9 shrink-0 rounded-full border border-white/15 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
+                          {(project.author?.username || 'C')
+                            .charAt(0)
+                            .toUpperCase()}
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-white hover:underline">
+                          {project.author?.display_name ||
+                            project.author?.username ||
+                            'Üretici'}
+                        </p>
+                        <p className="truncate text-xs text-zinc-500">
+                          @{project.author?.username || 'creator'} ·{' '}
+                          {timeAgo(project.created_at)}
+                        </p>
+                      </div>
+                    </Link>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {canFollowAuthor && (
+                        <button
+                          type="button"
+                          onClick={() => handleQuickFollow(project.user_id)}
+                          disabled={togglingFollowId === project.user_id}
+                          className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95 disabled:opacity-50"
+                        >
+                          + Takip
+                        </button>
+                      )}
+                      {project.category && (
+                        <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
+                          {project.category}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Kart İçeriği */}
+                  <div className="px-5 pb-4">
+                    <Link href={`/projects/${project.id}`}>
+                      <h2 className="text-lg font-bold text-white transition hover:text-emerald-300">
+                        {project.title}
+                      </h2>
+                    </Link>
+                    {project.description && (
+                      <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed text-zinc-300">
+                        {project.description}
+                      </p>
+                    )}
+
+                    {project.ai_tools && project.ai_tools.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {project.ai_tools.map((tool) => (
+                          <button
+                            key={tool}
+                            type="button"
+                            onClick={() => setSelectedTool(tool)}
+                            className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:bg-indigo-500/20"
+                          >
+                            {tool}
+                          </button>
+                        ))}
                       </div>
                     )}
-                    <div>
-                      <p className="text-sm font-semibold text-white hover:underline">
-                        {project.author?.display_name ||
-                          project.author?.username ||
-                          'Üretici'}
-                      </p>
-                      <p className="text-xs text-zinc-500">
-                        @{project.author?.username || 'creator'} · {timeAgo(project.created_at)}
-                      </p>
-                    </div>
-                  </Link>
+                  </div>
 
-                  {project.category && (
-                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-zinc-300">
-                      {project.category}
-                    </span>
-                  )}
-                </div>
-
-                {/* Kart İçeriği */}
-                <div className="px-5 pb-4">
-                  <Link href={`/projects/${project.id}`}>
-                    <h2 className="text-lg font-bold text-white transition hover:text-emerald-300">
-                      {project.title}
-                    </h2>
-                  </Link>
-                  {project.description && (
-                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">
-                      {project.description}
-                    </p>
-                  )}
-
-                  {project.ai_tools && project.ai_tools.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {project.ai_tools.map((tool) => (
-                        <button
-                          key={tool}
-                          type="button"
-                          onClick={() => setSelectedTool(tool)}
-                          className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:bg-indigo-500/20"
-                        >
-                          {tool}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Kapak Görseli */}
-                {project.image_url && (
-                  <Link href={`/projects/${project.id}`} className="block px-5 pb-4">
-                    <div className="overflow-hidden rounded-xl border border-white/10">
-                      <img
-                        src={project.image_url}
-                        alt={project.title}
-                        className="max-h-96 w-full object-cover transition duration-300 hover:scale-[1.02]"
-                      />
-                    </div>
-                  </Link>
-                )}
-
-                {/* Kart Altı: Etkileşim Çubuğu */}
-                <div className="flex items-center justify-between border-t border-white/10 px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleLike(project)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-                        project.isLikedByMe
-                          ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
-                          : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
-                      }`}
-                    >
-                      <span>▲</span>
-                      <span>{project.likesCount}</span>
-                    </button>
-
+                  {/* Kapak Görseli */}
+                  {project.image_url && (
                     <Link
                       href={`/projects/${project.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
+                      className="block px-5 pb-4"
                     >
-                      <span>💬</span>
-                      <span>{project.commentsCount}</span>
+                      <div className="overflow-hidden rounded-xl border border-white/10">
+                        <img
+                          src={project.image_url}
+                          alt={project.title}
+                          loading="lazy"
+                          className="max-h-96 w-full object-cover transition duration-300 hover:scale-[1.02]"
+                        />
+                      </div>
                     </Link>
-                  </div>
+                  )}
 
-                  <div className="flex items-center gap-2">
-                    {project.github_url && (
-                      <a
-                        href={project.github_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                  {/* Kart Altı: Etkileşim Çubuğu */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleLike(project)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                          project.isLikedByMe
+                            ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
+                            : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
+                        }`}
                       >
-                        GitHub
-                      </a>
-                    )}
-                    {project.demo_url && (
-                      <a
-                        href={project.demo_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
+                        <span>▲</span>
+                        <span>{project.likesCount}</span>
+                      </button>
+
+                      <Link
+                        href={`/projects/${project.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
                       >
-                        Demo ↗
-                      </a>
-                    )}
+                        <span>💬</span>
+                        <span>{project.commentsCount}</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => handleShareProject(project.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
+                      >
+                        <span>{copiedId === project.id ? '✓' : '↗'}</span>
+                        <span className="hidden sm:inline">
+                          {copiedId === project.id ? 'Kopyalandı' : 'Paylaş'}
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {project.github_url && (
+                        <a
+                          href={project.github_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                        >
+                          GitHub
+                        </a>
+                      )}
+                      {project.demo_url && (
+                        <a
+                          href={project.demo_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30"
+                        >
+                          Demo ↗
+                        </a>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
         </main>
 
         {/* 3. SAĞ SÜTUN: Arama, Kimi Takip Etmeli?, Popüler Araçlar & Aktif Tartışmalar */}
