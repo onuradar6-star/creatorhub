@@ -74,6 +74,10 @@ function extractYoutubeId(parsed: URL): string | null {
   return null;
 }
 
+function getAutoScreenshotUrl(targetUrl: string): string {
+  return `https://image.thum.io/get/width/1200/crop/630/noanimate/${targetUrl}`;
+}
+
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get('url');
 
@@ -91,10 +95,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Geçersiz URL' }, { status: 400 });
   }
 
+  const targetUrl = parsed.toString();
   const domain = parsed.hostname.replace(/^www\./, '');
   const favicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
+  const fallbackScreenshot = getAutoScreenshotUrl(targetUrl);
 
-  // 1. YOUTUBE ÖZEL ÇÖZÜM (oEmbed ile gerçek başlık + 4'lü kare galerisi)
+  // 1. YOUTUBE ÖZEL ÇÖZÜM
   const ytId = extractYoutubeId(parsed);
   if (ytId) {
     try {
@@ -112,7 +118,6 @@ export async function GET(req: NextRequest) {
         if (oembed.author_name) ytAuthor = String(oembed.author_name);
       }
 
-      // Ana kapak + videonun otomatik 3 farklı karesi
       const ytImages = [
         `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
         `https://img.youtube.com/vi/${ytId}/1.jpg`,
@@ -135,12 +140,12 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // 2. DİĞER TÜM WEB SİTELERİ
+  // 2. DİĞER TÜM WEB SİTELERİ VE TARAYICI OYUNLARI
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 7000);
 
-    const res = await fetch(parsed.toString(), {
+    const res = await fetch(targetUrl, {
       signal: controller.signal,
       headers: {
         'User-Agent':
@@ -150,10 +155,14 @@ export async function GET(req: NextRequest) {
     clearTimeout(timeout);
 
     if (!res.ok) {
-      return NextResponse.json(
-        { error: 'Siteye ulaşılamadı' },
-        { status: 400 }
-      );
+      return NextResponse.json({
+        title: domain,
+        description: '',
+        image: fallbackScreenshot,
+        images: [fallbackScreenshot],
+        domain,
+        favicon,
+      });
     }
 
     const html = await res.text();
@@ -178,7 +187,7 @@ export async function GET(req: NextRequest) {
     ];
     for (const img of metaImages) {
       if (img) {
-        const resolved = resolveUrl(img, parsed.toString());
+        const resolved = resolveUrl(img, targetUrl);
         if (resolved && isUsefulImage(resolved)) {
           imageSet.add(resolved);
         }
@@ -189,7 +198,7 @@ export async function GET(req: NextRequest) {
       const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
       let match: RegExpExecArray | null;
       while ((match = imgRegex.exec(html)) !== null && imageSet.size < MAX_IMAGES) {
-        const resolved = resolveUrl(match[1], parsed.toString());
+        const resolved = resolveUrl(match[1], targetUrl);
         if (resolved && isUsefulImage(resolved)) {
           imageSet.add(resolved);
         }
@@ -198,18 +207,27 @@ export async function GET(req: NextRequest) {
 
     const images = Array.from(imageSet).slice(0, MAX_IMAGES);
 
+    // Sitede hiç og:image veya uygun görsel yoksa otomatik canlı ekran görüntüsü kullan
+    if (images.length === 0) {
+      images.push(fallbackScreenshot);
+    }
+
     return NextResponse.json({
       title: title.slice(0, 120),
       description: description.slice(0, 260),
-      image: images[0] || null,
+      image: images[0],
       images,
       domain,
       favicon,
     });
   } catch {
-    return NextResponse.json(
-      { error: 'Önizleme alınamadı' },
-      { status: 500 }
-    );
+    return NextResponse.json({
+      title: domain,
+      description: '',
+      image: fallbackScreenshot,
+      images: [fallbackScreenshot],
+      domain,
+      favicon,
+    });
   }
 }
