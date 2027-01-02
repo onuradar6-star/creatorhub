@@ -67,28 +67,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className={`pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-xl transition-all duration-300 ${
+            className={`pointer-events-auto flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-xl transition-all duration-300 ${
               toast.type === 'success'
-                ? 'border-emerald-500/40 bg-emerald-950/85 text-emerald-200'
+                ? 'border-emerald-200 bg-emerald-50/95 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-950/90 dark:text-emerald-200'
                 : toast.type === 'error'
-                ? 'border-red-500/40 bg-red-950/85 text-red-200'
-                : 'border-white/15 bg-[#12121a]/90 text-zinc-100'
+                ? 'border-red-200 bg-red-50/95 text-red-900 dark:border-red-500/40 dark:bg-red-950/90 dark:text-red-200'
+                : 'border-zinc-200 bg-white/95 text-zinc-900 dark:border-white/15 dark:bg-[#12121a]/95 dark:text-zinc-100'
             }`}
           >
             <div className="flex items-center gap-2.5">
-              <span>
+              <span
+                className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                  toast.type === 'success'
+                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : toast.type === 'error'
+                    ? 'bg-red-500/20 text-red-700 dark:text-red-300'
+                    : 'bg-zinc-200 text-zinc-700 dark:bg-white/15 dark:text-zinc-200'
+                }`}
+              >
                 {toast.type === 'success'
                   ? '✓'
                   : toast.type === 'error'
                   ? '!'
-                  : '✦'}
+                  : 'i'}
               </span>
               <span>{toast.message}</span>
             </div>
             <button
               type="button"
               onClick={() => removeToast(toast.id)}
-              className="text-xs opacity-60 transition hover:opacity-100"
+              className="rounded-md p-0.5 text-xs opacity-60 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
               aria-label="Bildirimi kapat"
             >
               ✕
