@@ -28,6 +28,7 @@ const QUICK_AI_TOOLS = [
 ];
 
 const DRAFT_STORAGE_KEY = 'creatorhub_new_project_draft_v1';
+const MAX_IMAGES = 5;
 
 function isValidHttpUrl(value: string) {
   if (!value.trim()) return true;
@@ -54,7 +55,8 @@ export default function NewProjectPage() {
   const [githubUrl, setGithubUrl] = useState('');
   const [aiTools, setAiTools] = useState('');
   const [tags, setTags] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
 
   const [fetchingPreview, setFetchingPreview] = useState(false);
   const [lastFetchedUrl, setLastFetchedUrl] = useState('');
@@ -104,7 +106,11 @@ export default function NewProjectPage() {
         if (draft.githubUrl) setGithubUrl(draft.githubUrl);
         if (draft.aiTools) setAiTools(draft.aiTools);
         if (draft.tags) setTags(draft.tags);
-        if (draft.imageUrl) setImageUrl(draft.imageUrl);
+        if (Array.isArray(draft.images) && draft.images.length > 0) {
+          setImages(draft.images.slice(0, MAX_IMAGES));
+        } else if (draft.imageUrl) {
+          setImages([draft.imageUrl]);
+        }
       }
     } catch {
       // localStorage erişilemiyorsa sessizce devam et
@@ -127,13 +133,13 @@ export default function NewProjectPage() {
           githubUrl,
           aiTools,
           tags,
-          imageUrl,
+          images,
         })
       );
     } catch {
       // sessizce yoksay
     }
-  }, [title, description, category, demoUrl, githubUrl, aiTools, tags, imageUrl, draftLoaded]);
+  }, [title, description, category, demoUrl, githubUrl, aiTools, tags, images, draftLoaded]);
 
   const parsedAiTools = aiTools
     .split(',')
@@ -178,15 +184,23 @@ export default function NewProjectPage() {
         setDescription(String(data.description).slice(0, 500));
         filledSomething = true;
       }
-      if (data.image && (!imageUrl || force)) {
-        setImageUrl(String(data.image));
+
+      const incomingImages: string[] = Array.isArray(data.images)
+        ? data.images.filter(Boolean)
+        : data.image
+        ? [String(data.image)]
+        : [];
+
+      if (incomingImages.length > 0 && (images.length === 0 || force)) {
+        setImages(incomingImages.slice(0, MAX_IMAGES));
+        setPreviewIndex(0);
         filledSomething = true;
       }
 
       if (filledSomething) {
         setMessage({
           type: 'success',
-          text: `Link bilgileri otomatik çekildi (${data.domain || 'önizleme hazır'})!`,
+          text: `Link bilgileri ve ${incomingImages.length} görsel otomatik çekildi (${data.domain || 'önizleme hazır'})!`,
         });
       }
     } catch {
@@ -196,6 +210,26 @@ export default function NewProjectPage() {
     } finally {
       setFetchingPreview(false);
     }
+  }
+
+  function removeImage(index: number) {
+    setImages((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      if (previewIndex >= next.length) {
+        setPreviewIndex(Math.max(0, next.length - 1));
+      }
+      return next;
+    });
+  }
+
+  function setAsCover(index: number) {
+    if (index === 0) return;
+    setImages((prev) => {
+      const selected = prev[index];
+      const rest = prev.filter((_, i) => i !== index);
+      return [selected, ...rest];
+    });
+    setPreviewIndex(0);
   }
 
   function toggleQuickTool(tool: string) {
@@ -216,7 +250,8 @@ export default function NewProjectPage() {
     setGithubUrl('');
     setAiTools('');
     setTags('');
-    setImageUrl('');
+    setImages([]);
+    setPreviewIndex(0);
     setLastFetchedUrl('');
     setMessage(null);
     try {
@@ -228,6 +263,11 @@ export default function NewProjectPage() {
 
   async function processImageFile(file: File) {
     if (!userId) return;
+
+    if (images.length >= MAX_IMAGES) {
+      setMessage({ type: 'error', text: `En fazla ${MAX_IMAGES} görsel ekleyebilirsin.` });
+      return;
+    }
 
     if (!file.type.startsWith('image/')) {
       setMessage({ type: 'error', text: 'Lütfen geçerli bir görsel dosyası seç (JPG, PNG, WebP).' });
@@ -255,8 +295,12 @@ export default function NewProjectPage() {
         data: { publicUrl },
       } = supabase.storage.from('projects-images').getPublicUrl(filePath);
 
-      setImageUrl(publicUrl);
-      setMessage({ type: 'success', text: 'Kapak görseli başarıyla yüklendi!' });
+      setImages((prev) => {
+        const next = [...prev, publicUrl].slice(0, MAX_IMAGES);
+        setPreviewIndex(next.length - 1);
+        return next;
+      });
+      setMessage({ type: 'success', text: 'Görsel galeriye eklendi!' });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Bilinmeyen hata';
       setMessage({ type: 'error', text: `Görsel yüklenemedi: ${msg}` });
@@ -318,7 +362,8 @@ export default function NewProjectPage() {
         project_url: demoUrl.trim() || githubUrl.trim() || null,
         ai_tools: parsedAiTools.length > 0 ? parsedAiTools : null,
         tags: parsedTags.length > 0 ? parsedTags : null,
-        image_url: imageUrl || null,
+        image_url: images[0] || null,
+        images: images.length > 0 ? images : [],
       })
       .select('id')
       .single();
@@ -346,8 +391,10 @@ export default function NewProjectPage() {
   }
 
   const hasContent = Boolean(
-    title.trim() || description.trim() || demoUrl.trim() || githubUrl.trim() || imageUrl
+    title.trim() || description.trim() || demoUrl.trim() || githubUrl.trim() || images.length > 0
   );
+
+  const activePreviewImage = images[previewIndex] || images[0] || null;
 
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
@@ -426,7 +473,7 @@ export default function NewProjectPage() {
                 onChange={(e) => setDemoUrl(e.target.value)}
                 onBlur={() => fetchLinkPreview(demoUrl, false)}
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="https://... (yapıştırınca başlık ve görsel otomatik gelir)"
+                placeholder="https://... (yapıştırınca başlık ve görseller otomatik gelir)"
               />
               <p className="mt-1.5 text-[11px] text-zinc-500">
                 YouTube, GitHub veya herhangi bir web sitesi linki yapıştırabilirsin.
@@ -546,11 +593,17 @@ export default function NewProjectPage() {
               </div>
             </div>
 
-            {/* Kapak Görseli (Sürükle & Bırak Destekli) */}
+            {/* Çoklu Görsel Galerisi (Sürükle & Bırak Destekli) */}
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                Kapak Görseli
-              </label>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-sm font-medium text-zinc-300">
+                  Proje Görselleri
+                </label>
+                <span className="text-[11px] text-zinc-500">
+                  {images.length}/{MAX_IMAGES} görsel
+                </span>
+              </div>
+
               <div
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -565,32 +618,95 @@ export default function NewProjectPage() {
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 active:scale-95">
-                    {uploading ? 'Yükleniyor...' : imageUrl ? 'Görseli Değiştir' : 'Görsel Seç'}
+                  <label
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/15 active:scale-95 ${
+                      images.length >= MAX_IMAGES ? 'pointer-events-none opacity-50' : ''
+                    }`}
+                  >
+                    {uploading
+                      ? 'Yükleniyor...'
+                      : images.length > 0
+                      ? '+ Görsel Ekle'
+                      : 'Görsel Seç'}
                     <input
                       type="file"
                       accept="image/*"
                       onChange={handleImageUpload}
-                      disabled={uploading}
+                      disabled={uploading || images.length >= MAX_IMAGES}
                       className="hidden"
                     />
                   </label>
 
-                  {imageUrl && (
+                  {images.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setImageUrl('')}
+                      onClick={() => {
+                        setImages([]);
+                        setPreviewIndex(0);
+                      }}
                       className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 transition hover:bg-red-500/20 active:scale-95"
                     >
-                      Kaldır
+                      Tümünü Temizle
                     </button>
                   )}
                 </div>
 
                 <p className="mt-2.5 text-xs text-zinc-500">
-                  Linkten otomatik gelebilir veya kendin yükleyebilirsin · JPG, PNG, WebP (maks. 4 MB)
+                  Linkten otomatik gelebilir veya maks. {MAX_IMAGES} görsel yükleyebilirsin · JPG, PNG, WebP (maks. 4 MB)
                 </p>
               </div>
+
+              {/* Seçili Görseller Şeridi */}
+              {images.length > 0 && (
+                <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                  {images.map((img, idx) => (
+                    <div
+                      key={`${img}-${idx}`}
+                      onClick={() => setPreviewIndex(idx)}
+                      className={`group relative aspect-video cursor-pointer overflow-hidden rounded-lg border transition ${
+                        idx === previewIndex
+                          ? 'border-emerald-400 ring-2 ring-emerald-500/30'
+                          : 'border-white/10 hover:border-white/30'
+                      }`}
+                    >
+                      <img
+                        src={img}
+                        alt={`Görsel ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeImage(idx);
+                        }}
+                        className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-xs text-white transition hover:bg-red-500"
+                        title="Görseli Kaldır"
+                      >
+                        ×
+                      </button>
+
+                      {idx === 0 ? (
+                        <span className="absolute bottom-1 left-1 rounded bg-emerald-500/90 px-1.5 py-0.5 text-[9px] font-bold text-zinc-950">
+                          Kapak
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAsCover(idx);
+                          }}
+                          className="absolute bottom-1 left-1 rounded bg-black/75 px-1.5 py-0.5 text-[9px] font-medium text-zinc-200 opacity-0 transition group-hover:opacity-100 hover:bg-emerald-500 hover:text-zinc-950"
+                        >
+                          Kapak Yap
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {message && (
@@ -625,11 +741,11 @@ export default function NewProjectPage() {
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl shadow-2xl">
-                {/* Önizleme Görseli */}
-                <div className="relative h-52 w-full bg-gradient-to-br from-zinc-900 via-zinc-800/80 to-indigo-950/50">
-                  {imageUrl ? (
+                {/* Önizleme Görseli / Galeri */}
+                <div className="group relative h-52 w-full bg-gradient-to-br from-zinc-900 via-zinc-800/80 to-indigo-950/50">
+                  {activePreviewImage ? (
                     <img
-                      src={imageUrl}
+                      src={activePreviewImage}
                       alt="Önizleme"
                       className="h-full w-full object-cover"
                     />
@@ -641,9 +757,35 @@ export default function NewProjectPage() {
                       </span>
                     </div>
                   )}
+
                   <span className="absolute top-3 left-3 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur-md">
                     {category}
                   </span>
+
+                  {images.length > 1 && (
+                    <>
+                      <span className="absolute top-3 right-3 rounded-lg border border-white/15 bg-black/65 px-2 py-0.5 text-[11px] font-medium text-zinc-200 backdrop-blur-md">
+                        {previewIndex + 1} / {images.length}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewIndex((prev) => (prev - 1 + images.length) % images.length)
+                        }
+                        className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-black/60 px-2 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/85"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewIndex((prev) => (prev + 1) % images.length)}
+                        className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-black/60 px-2 py-1 text-xs text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/85"
+                      >
+                        ›
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 {/* Önizleme İçerik */}
