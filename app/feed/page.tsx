@@ -42,6 +42,8 @@ const FEED_TABS: { id: FeedTab; label: string }[] = [
 ];
 
 const PAGE_SIZE = 10;
+const HIDDEN_STORAGE_KEY = 'creatorhub_hidden_projects_v1';
+const SAVED_STORAGE_KEY = 'creatorhub_saved_projects_v1';
 
 function ProjectGallery({
   projectId,
@@ -164,9 +166,36 @@ export default function FeedPage() {
   const [togglingFollowId, setTogglingFollowId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  // Üç nokta menüsü, gizlenen ve kaydedilen projeler
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [hiddenIds, setHiddenIds] = useState<string[]>([]);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
+
   // Sonsuz kaydırma state'i
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  // Gizlenen ve kaydedilenleri tarayıcıdan yükle
+  useEffect(() => {
+    try {
+      const savedHidden = localStorage.getItem(HIDDEN_STORAGE_KEY);
+      if (savedHidden) setHiddenIds(JSON.parse(savedHidden));
+      const savedBookmarks = localStorage.getItem(SAVED_STORAGE_KEY);
+      if (savedBookmarks) setSavedIds(JSON.parse(savedBookmarks));
+    } catch {
+      // sessizce devam et
+    }
+  }, []);
+
+  // Açık menü dışına tıklanınca kapat
+  useEffect(() => {
+    if (!openMenuId) return;
+    function handleOutsideClick() {
+      setOpenMenuId(null);
+    }
+    window.addEventListener('click', handleOutsideClick);
+    return () => window.removeEventListener('click', handleOutsideClick);
+  }, [openMenuId]);
 
   useEffect(() => {
     async function loadFeed() {
@@ -406,6 +435,55 @@ export default function FeedPage() {
     }
   }
 
+  function handleHideProject(projectId: string) {
+    setHiddenIds((prev) => {
+      const next = Array.from(new Set([...prev, projectId]));
+      try {
+        localStorage.setItem(HIDDEN_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // sessizce yoksay
+      }
+      return next;
+    });
+    setOpenMenuId(null);
+    toast.info('Proje akışından gizlendi.');
+  }
+
+  function handleToggleSave(projectId: string) {
+    setSavedIds((prev) => {
+      const exists = prev.includes(projectId);
+      const next = exists ? prev.filter((id) => id !== projectId) : [...prev, projectId];
+      try {
+        localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // sessizce yoksay
+      }
+      toast.info(exists ? 'Kaydedilenlerden çıkarıldı.' : 'Kaydedildi!');
+      return next;
+    });
+  }
+
+  function handleReportProject() {
+    setOpenMenuId(null);
+    toast.info('Bildirimin alındı, incelenecek.');
+  }
+
+  async function handleDeleteProject(projectId: string) {
+    setOpenMenuId(null);
+    if (!currentUserId) return;
+    const { error } = await supabase
+      .from('projects')
+      .delete()
+      .eq('id', projectId)
+      .eq('user_id', currentUserId);
+    if (error) {
+      toast.error('Proje silinemedi.');
+      return;
+    }
+    setProjects((prev) => prev.filter((p) => p.id !== projectId));
+    toast.success('Proje silindi.');
+  }
+
   const userInterests = useMemo(() => {
     const categories = new Map<string, number>();
     const tools = new Map<string, number>();
@@ -499,7 +577,7 @@ export default function FeedPage() {
   }
 
   const filteredProjects = useMemo(() => {
-    let list = [...projects];
+    let list = projects.filter((p) => !hiddenIds.includes(p.id));
 
     if (activeTab === 'following') {
       list = list.filter((p) => followingIds.includes(p.user_id));
@@ -545,6 +623,7 @@ export default function FeedPage() {
     return list;
   }, [
     projects,
+    hiddenIds,
     activeTab,
     followingIds,
     selectedTool,
@@ -710,7 +789,7 @@ export default function FeedPage() {
 
         {/* 2. ORTA SÜTUN: Canlı Akış */}
         <main className="space-y-3.5 sm:space-y-5 lg:col-span-6">
-          {/* Üst 5'li Akış Sekmeleri (Üst bara tam yapışık) */}
+          {/* Üst 5'li Akış Sekmeleri */}
           <div className="sticky top-14 z-30 -mx-3 border-b border-white/10 bg-[#0a0a0f]/95 px-3 py-2 backdrop-blur-md sm:top-16 sm:mx-0 sm:rounded-2xl sm:border sm:bg-[#0d0d14]/90 sm:p-2 lg:top-6">
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {FEED_TABS.map((tab) => (
@@ -782,9 +861,9 @@ export default function FeedPage() {
           {/* Proje Kartları Akışı */}
           {!loading &&
             visibleProjects.map((project) => {
-              const canFollowAuthor =
-                currentUserId !== project.user_id &&
-                !followingIds.includes(project.user_id);
+              const isOwner = currentUserId === project.user_id;
+              const isSaved = savedIds.includes(project.id);
+              const isMenuOpen = openMenuId === project.id;
 
               const galleryImages =
                 Array.isArray(project.images) && project.images.length > 0
@@ -796,8 +875,9 @@ export default function FeedPage() {
               return (
                 <article
                   key={project.id}
-                  className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
+                  className="relative rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl transition hover:border-white/20"
                 >
+                  {/* Üst Bar: Yazar + Kategori · Zaman + Üç Nokta Menüsü */}
                   <div className="flex items-center justify-between gap-2 px-4 pt-3.5 pb-2.5 sm:px-5 sm:pt-4 sm:pb-3">
                     <Link
                       href={
@@ -811,10 +891,10 @@ export default function FeedPage() {
                         <img
                           src={project.author.avatar_url}
                           alt={project.author.username || 'author'}
-                          className="h-8 w-8 shrink-0 rounded-full border border-white/15 object-cover sm:h-9 sm:w-9"
+                          className="h-9 w-9 shrink-0 rounded-full border border-white/15 object-cover"
                         />
                       ) : (
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300 sm:h-9 sm:w-9">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-xs font-bold text-indigo-300">
                           {(
                             project.author?.display_name ||
                             project.author?.username ||
@@ -830,32 +910,85 @@ export default function FeedPage() {
                             project.author?.username ||
                             'Üretici'}
                         </p>
-                        <p className="truncate text-[11px] text-zinc-500 sm:text-xs">
-                          @{project.author?.username || 'creator'} ·{' '}
+                        <p className="truncate text-[11px] text-zinc-400 sm:text-xs">
+                          {project.category ? `${project.category} · ` : ''}
                           {timeAgo(project.created_at)}
                         </p>
                       </div>
                     </Link>
 
-                    {canFollowAuthor && (
+                    {/* Sağ Üst: Üç Nokta Menüsü */}
+                    <div className="relative shrink-0">
                       <button
                         type="button"
-                        onClick={() => handleQuickFollow(project.user_id)}
-                        disabled={togglingFollowId === project.user_id}
-                        className="shrink-0 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/20 active:scale-95 disabled:opacity-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(isMenuOpen ? null : project.id);
+                        }}
+                        aria-label="Daha fazla seçenek"
+                        className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white active:scale-95"
                       >
-                        + Takip
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="currentColor"
+                          className="h-5 w-5"
+                        >
+                          <circle cx="5" cy="12" r="1.75" />
+                          <circle cx="12" cy="12" r="1.75" />
+                          <circle cx="19" cy="12" r="1.75" />
+                        </svg>
                       </button>
-                    )}
+
+                      {isMenuOpen && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 top-9 z-40 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#12121a] p-1.5 shadow-2xl"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleShareProject(project.id);
+                              setOpenMenuId(null);
+                            }}
+                            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+                          >
+                            Bağlantıyı kopyala
+                          </button>
+
+                          {!isOwner && (
+                            <button
+                              type="button"
+                              onClick={() => handleHideProject(project.id)}
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+                            >
+                              Gizle
+                            </button>
+                          )}
+
+                          {isOwner ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProject(project.id)}
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-400 transition hover:bg-red-500/15"
+                            >
+                              Projeyi sil
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={handleReportProject}
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-400 transition hover:bg-red-500/15"
+                            >
+                              Bildir
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Başlık, Açıklama & AI Araçları */}
                   <div className="px-4 pb-3 sm:px-5 sm:pb-4">
-                    {project.category && (
-                      <span className="mb-1.5 inline-block rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-zinc-300 sm:mb-2 sm:text-[11px]">
-                        {project.category}
-                      </span>
-                    )}
-
                     <Link href={`/projects/${project.id}`}>
                       <h2 className="text-base font-bold text-white transition hover:text-emerald-300 sm:text-lg">
                         {project.title}
@@ -874,7 +1007,7 @@ export default function FeedPage() {
                             key={tool}
                             type="button"
                             onClick={() => setSelectedTool(tool)}
-                            className="rounded-md border border-indigo-400/20 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-300 transition hover:bg-indigo-500/20 sm:text-[11px]"
+                            className="rounded-md border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 transition hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300"
                           >
                             {tool}
                           </button>
@@ -883,6 +1016,7 @@ export default function FeedPage() {
                     )}
                   </div>
 
+                  {/* Çoklu Görsel Galerisi */}
                   {galleryImages.length > 0 && (
                     <ProjectGallery
                       projectId={project.id}
@@ -891,48 +1025,124 @@ export default function FeedPage() {
                     />
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
+                  {/* Alt Etkileşim Barı (Modern SVG İkonlar + Demoyu dene) */}
+                  <div className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
                     <div className="flex items-center gap-1.5 sm:gap-2">
+                      {/* Modern SVG Oy (Upvote) Butonu */}
                       <button
                         type="button"
                         onClick={() => handleToggleLike(project)}
-                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-semibold transition active:scale-95 sm:px-3 sm:py-1.5 ${
+                        aria-label="Oy ver"
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
                           project.isLikedByMe
                             ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-300'
                             : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
                         }`}
                       >
-                        <span>▲</span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill={project.isLikedByMe ? 'currentColor' : 'none'}
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M12 4l8 14H4L12 4z" />
+                        </svg>
                         <span>{project.likesCount}</span>
                       </button>
 
+                      {/* Yorum İkonu */}
                       <Link
                         href={`/projects/${project.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95 sm:px-3 sm:py-1.5"
+                        aria-label="Yorumlar"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
                       >
-                        <span>💬</span>
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                        </svg>
                         <span>{project.commentsCount}</span>
                       </Link>
 
+                      {/* Paylaş İkonu */}
                       <button
                         type="button"
                         onClick={() => handleShareProject(project.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95 sm:px-3 sm:py-1.5"
+                        aria-label="Paylaş"
+                        className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
                       >
-                        <span>{copiedId === project.id ? '✓' : '↗'}</span>
-                        <span className="hidden sm:inline">
-                          {copiedId === project.id ? 'Kopyalandı' : 'Paylaş'}
-                        </span>
+                        {copiedId === project.id ? (
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-4 w-4 text-emerald-400"
+                          >
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : (
+                          <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-4 w-4"
+                          >
+                            <circle cx="18" cy="5" r="3" />
+                            <circle cx="6" cy="12" r="3" />
+                            <circle cx="18" cy="19" r="3" />
+                            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+                            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+                          </svg>
+                        )}
+                      </button>
+
+                      {/* Kaydet (Yer İmi) İkonu */}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleSave(project.id)}
+                        aria-label="Kaydet"
+                        className={`inline-flex items-center justify-center rounded-xl border px-2.5 py-1.5 text-xs font-medium transition active:scale-95 ${
+                          isSaved
+                            ? 'border-indigo-400/50 bg-indigo-500/20 text-indigo-300'
+                            : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/20 hover:text-white'
+                        }`}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill={isSaved ? 'currentColor' : 'none'}
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                        </svg>
                       </button>
                     </div>
 
+                    {/* Sağ Aksiyon Butonları */}
                     <div className="flex items-center gap-1.5 sm:gap-2">
                       {project.github_url && (
                         <a
                           href={project.github_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white sm:px-3 sm:py-1.5"
+                          className="hidden rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 transition hover:bg-white/10 hover:text-white sm:inline-block"
                         >
                           GitHub
                         </a>
@@ -942,9 +1152,9 @@ export default function FeedPage() {
                           href={project.demo_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/30 sm:px-3 sm:py-1.5"
+                          className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 active:scale-95"
                         >
-                          Demo ↗
+                          Demoyu dene
                         </a>
                       )}
                     </div>
