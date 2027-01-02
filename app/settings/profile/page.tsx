@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { useTheme } from '@/app/components/ThemeProvider';
 
 function GithubIcon() {
   return (
@@ -104,7 +103,6 @@ function MoonIcon() {
 
 export default function EditProfilePage() {
   const router = useRouter();
-  const { theme, toggleTheme } = useTheme();
 
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState('');
@@ -118,6 +116,9 @@ export default function EditProfilePage() {
   const [githubUrl, setGithubUrl] = useState('');
   const [websiteUrl, setWebsiteUrl] = useState('');
 
+  // Tema state'i (localStorage + html classList)
+  const [isLight, setIsLight] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -126,6 +127,30 @@ export default function EditProfilePage() {
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+      document.documentElement.classList.add('light');
+      setIsLight(true);
+    } else {
+      document.documentElement.classList.remove('light');
+      setIsLight(false);
+    }
+  }, []);
+
+  function toggleTheme() {
+    const html = document.documentElement;
+    if (html.classList.contains('light')) {
+      html.classList.remove('light');
+      localStorage.setItem('theme', 'dark');
+      setIsLight(false);
+    } else {
+      html.classList.add('light');
+      localStorage.setItem('theme', 'light');
+      setIsLight(true);
+    }
+  }
 
   useEffect(() => {
     async function loadCurrentProfile() {
@@ -540,7 +565,9 @@ export default function EditProfilePage() {
               Görünüm
             </h2>
             <p className="mt-1 text-xs text-zinc-400">
-              Açık veya koyu tema arasında geçiş yap.
+              {isLight
+                ? 'Şu an açık tema kullanılıyor.'
+                : 'Şu an koyu tema kullanılıyor.'}
             </p>
           </div>
           <button
@@ -548,15 +575,15 @@ export default function EditProfilePage() {
             onClick={toggleTheme}
             className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 active:scale-95"
           >
-            {theme === 'dark' ? (
-              <>
-                <SunIcon />
-                <span>Açık Tema</span>
-              </>
-            ) : (
+            {isLight ? (
               <>
                 <MoonIcon />
                 <span>Koyu Tema</span>
+              </>
+            ) : (
+              <>
+                <SunIcon />
+                <span>Açık Tema</span>
               </>
             )}
           </button>
