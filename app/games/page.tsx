@@ -23,14 +23,6 @@ interface GameProject {
   } | null;
 }
 
-const FLOATING_ICONS = [
-  { icon: '🎮', className: 'top-6 left-[5%] text-3xl sm:text-5xl animate-float-slow opacity-45' },
-  { icon: '👾', className: 'top-16 right-[7%] text-3xl sm:text-5xl animate-float-delayed opacity-45' },
-  { icon: '🕹️', className: 'bottom-8 left-[10%] text-3xl sm:text-4xl animate-float-reverse opacity-40' },
-  { icon: '⚡', className: 'top-1/2 right-[3%] text-3xl sm:text-4xl animate-float-slow opacity-40' },
-  { icon: '🏆', className: 'bottom-12 right-[14%] text-3xl sm:text-4xl animate-float-delayed opacity-40' },
-];
-
 export default function GamesPage() {
   const [games, setGames] = useState<GameProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -196,37 +188,44 @@ export default function GamesPage() {
 
       <main className="relative mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
         {/* Hero / Karşılama Alanı */}
-        <section className="relative mb-8 overflow-hidden rounded-3xl border border-purple-500/25 bg-gradient-to-br from-purple-950/50 via-[#12101f]/90 to-indigo-950/40 p-6 backdrop-blur-xl shadow-2xl shadow-purple-950/30 sm:p-8">
-          {/* Yüzen Arcade İkonları */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden select-none">
-            {FLOATING_ICONS.map((item, idx) => (
-              <span key={idx} className={`absolute ${item.className}`}>
-                {item.icon}
-              </span>
-            ))}
+        <section className="relative mb-8 overflow-hidden rounded-3xl border border-purple-400/30 bg-gradient-to-br from-[#2a124d] via-[#1a1033] to-[#121638] p-6 shadow-2xl shadow-purple-950/25 sm:p-8">
+          {/* Yüzen Arcade İkonları (Sadece köşelerde, yazıların uzağında ve z-0) */}
+          <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden select-none">
+            <span className="absolute -top-2 right-3 text-4xl opacity-25 animate-float-delayed sm:text-5xl">
+              👾
+            </span>
+            <span className="absolute -bottom-3 right-6 text-4xl opacity-20 animate-float-slow sm:text-5xl">
+              🎮
+            </span>
+            <span className="absolute bottom-2 left-3 text-2xl opacity-20 animate-float-reverse sm:text-3xl">
+              ⚡
+            </span>
           </div>
 
-          <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-center">
+          <div className="relative z-10 flex flex-col justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/35 bg-purple-500/20 px-3 py-1 text-xs font-semibold text-purple-200 backdrop-blur-md">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-300/30 bg-purple-500/30 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
                   <span className="animate-bounce">🎮</span>
                   <span>Oyun Salonu</span>
                 </span>
 
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-100">
                   <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
                   </span>
                   <span>{games.length} Oyun Yayında</span>
                 </span>
               </div>
 
-              <h1 className="mt-4 bg-gradient-to-r from-white via-purple-200 to-indigo-300 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent animate-gradient-x sm:text-5xl">
+              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
                 AI Tarayıcı Oyunları
               </h1>
-              <p className="mt-2.5 text-sm leading-relaxed text-zinc-300 sm:text-base">
+              <p
+                className="mt-2.5 text-sm leading-relaxed sm:text-base"
+                style={{ color: '#e4e4e7' }}
+              >
                 Kurulum yok, indirme yok. Topluluğun Cursor, Claude, Bolt gibi araçlarla yaptığı
                 mini oyunları tek tıkla dene, skorunu yorumlarda paylaş!
               </p>
@@ -238,7 +237,7 @@ export default function GamesPage() {
                   type="button"
                   onClick={handleRandomGame}
                   disabled={isSpinning}
-                  className="group inline-flex items-center gap-2 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/20 px-4 py-2.5 text-sm font-semibold text-fuchsia-100 backdrop-blur-md transition hover:scale-105 hover:bg-fuchsia-500/30 active:scale-95 disabled:opacity-70"
+                  className="group inline-flex items-center gap-2 rounded-xl border border-fuchsia-300/40 bg-fuchsia-500/30 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition hover:scale-105 hover:bg-fuchsia-500/40 active:scale-95 disabled:opacity-70"
                 >
                   <span className={isSpinning ? 'animate-spin' : 'transition group-hover:rotate-12'}>
                     🎲
@@ -249,13 +248,13 @@ export default function GamesPage() {
 
               <Link
                 href="/projects/new?type=game"
-                className="rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:scale-105 hover:from-purple-400 hover:to-indigo-400 active:scale-95"
+                className="rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/30 transition hover:scale-105 hover:from-purple-400 hover:to-indigo-400 active:scale-95"
               >
                 + Oyununu Paylaş
               </Link>
               <Link
                 href="/feed"
-                className="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-200 transition hover:bg-white/10"
+                className="rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/20"
               >
                 Akışa Dön
               </Link>
@@ -263,26 +262,26 @@ export default function GamesPage() {
           </div>
 
           {/* Arama & Filtreler */}
-          <div className="relative mt-6 space-y-3">
+          <div className="relative z-10 mt-6 space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Oyun veya etiket ara..."
-                className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder-zinc-300 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30 sm:max-w-xs"
+                className="w-full rounded-xl border border-white/20 bg-white/95 px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-500 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/40 sm:max-w-xs"
               />
 
               {availableTools.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-medium text-zinc-500">AI Aracı:</span>
+                  <span className="text-[11px] font-medium text-zinc-300">AI Aracı:</span>
                   <button
                     type="button"
                     onClick={() => setSelectedTool('Tümü')}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
                       selectedTool === 'Tümü'
-                        ? 'border-indigo-400/50 bg-indigo-500/25 text-indigo-200'
-                        : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                        ? 'border-indigo-300/60 bg-indigo-500/35 text-white'
+                        : 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/20'
                     }`}
                   >
                     Tümü
@@ -294,8 +293,8 @@ export default function GamesPage() {
                       onClick={() => setSelectedTool(tool)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
                         selectedTool === tool
-                          ? 'border-indigo-400/50 bg-indigo-500/25 text-indigo-200'
-                          : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                          ? 'border-indigo-300/60 bg-indigo-500/35 text-white'
+                          : 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/20'
                       }`}
                     >
                       {tool}
@@ -306,15 +305,15 @@ export default function GamesPage() {
             </div>
 
             {availableGenres.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
-                <span className="text-[11px] font-medium text-zinc-500">Tür:</span>
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/15 pt-3">
+                <span className="text-[11px] font-medium text-zinc-300">Tür:</span>
                 <button
                   type="button"
                   onClick={() => setSelectedGenre('Tümü')}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
                     selectedGenre === 'Tümü'
-                      ? 'border-purple-400/50 bg-purple-500/25 text-purple-200'
-                      : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                      ? 'border-purple-300/60 bg-purple-500/35 text-white'
+                      : 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/20'
                   }`}
                 >
                   Tümü
@@ -326,8 +325,8 @@ export default function GamesPage() {
                     onClick={() => setSelectedGenre(genre)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
                       selectedGenre === genre
-                        ? 'border-purple-400/50 bg-purple-500/25 text-purple-200'
-                        : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                        ? 'border-purple-300/60 bg-purple-500/35 text-white'
+                        : 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/20'
                     }`}
                   >
                     {genre}
