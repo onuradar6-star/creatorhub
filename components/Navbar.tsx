@@ -35,9 +35,6 @@ export default function Navbar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
-  // Tema state'i
-  const [isLight, setIsLight] = useState(false);
-
   // Bildirim state'leri
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -45,26 +42,15 @@ export default function Navbar() {
   const [loadingNotifs, setLoadingNotifs] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // Kayıtlı temayı sayfa açılışında uygula
   useEffect(() => {
     const saved = localStorage.getItem('theme');
     if (saved === 'light') {
       document.documentElement.classList.add('light');
-      setIsLight(true);
+    } else {
+      document.documentElement.classList.remove('light');
     }
   }, []);
-
-  function toggleTheme() {
-    const html = document.documentElement;
-    if (html.classList.contains('light')) {
-      html.classList.remove('light');
-      localStorage.setItem('theme', 'dark');
-      setIsLight(false);
-    } else {
-      html.classList.add('light');
-      localStorage.setItem('theme', 'light');
-      setIsLight(true);
-    }
-  }
 
   const fetchNotifications = useCallback(async (uid: string) => {
     setLoadingNotifs(true);
@@ -339,17 +325,6 @@ export default function Navbar() {
             >
               Keşfet
             </Link>
-
-            {/* Tema Değiştirme Butonu */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Tema Değiştir"
-              title={isLight ? 'Karanlık Moda Geç' : 'Aydınlık Moda Geç'}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-sm text-zinc-300 transition hover:bg-white/10 hover:text-white active:scale-95"
-            >
-              {isLight ? '🌙' : '☀️'}
-            </button>
 
             {isLoggedIn ? (
               <>
