@@ -1,20 +1,37 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
 const GAME_CATEGORY = 'Tarayıcı Oyunu';
 
-const CATEGORIES = [
-  GAME_CATEGORY,
+const PROJECT_CATEGORIES = [
   'Web / SaaS',
   'Görsel / Tasarım AI',
   'Video & Ses AI',
   'Otomasyon / Agent',
   'Mobil Uygulama',
   'Açık Kaynak / Kod',
+  'Verimlilik',
+  'Eğitim',
+  'Diğer',
+];
+
+const GAME_GENRES = [
+  'Aksiyon',
+  'Bulmaca',
+  'Platform',
+  'Yarış',
+  'Strateji',
+  'Macera',
+  'Korku',
+  'Retro / Arcade',
+  'Simülasyon',
+  'Çok Oyunculu',
+  '3D',
+  '2D',
 ];
 
 const QUICK_AI_TOOLS = [
@@ -44,8 +61,10 @@ function isValidHttpUrl(value: string) {
   }
 }
 
-export default function NewProjectPage() {
+function NewProjectFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isGameParam = searchParams.get('type') === 'game';
 
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
@@ -54,7 +73,9 @@ export default function NewProjectPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[1]); // Varsayılan: Web / SaaS
+  const [category, setCategory] = useState(
+    isGameParam ? GAME_CATEGORY : PROJECT_CATEGORIES[0]
+  );
   const [demoUrl, setDemoUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
   const [aiTools, setAiTools] = useState('');
@@ -70,6 +91,12 @@ export default function NewProjectPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const isGame = category === GAME_CATEGORY;
+
+  useEffect(() => {
+    if (isGameParam) {
+      setCategory(GAME_CATEGORY);
+    }
+  }, [isGameParam]);
 
   useEffect(() => {
     try {
@@ -205,10 +232,20 @@ export default function NewProjectPage() {
     }
   }
 
+  function toggleGameGenre(genre: string) {
+    const exists = parsedTags.some((t) => t.toLowerCase() === genre.toLowerCase());
+    if (exists) {
+      const updated = parsedTags.filter((t) => t.toLowerCase() !== genre.toLowerCase());
+      setTags(updated.join(', '));
+    } else {
+      setTags([...parsedTags, genre].join(', '));
+    }
+  }
+
   function handleClearForm() {
     setTitle('');
     setDescription('');
-    setCategory(CATEGORIES[1]);
+    setCategory(isGameParam ? GAME_CATEGORY : PROJECT_CATEGORIES[0]);
     setDemoUrl('');
     setGithubUrl('');
     setAiTools('');
@@ -409,31 +446,33 @@ export default function NewProjectPage() {
             onSubmit={handleSubmit}
             className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl sm:p-6 lg:col-span-7"
           >
-            {/* Hızlı Tür Seçici (Oyun mu / Proje mi?) */}
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-black/30 p-1.5">
-              <button
-                type="button"
-                onClick={() => setCategory(CATEGORIES[1])}
-                className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-                  !isGame
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                🛠️ AI Aracı / Proje
-              </button>
-              <button
-                type="button"
-                onClick={() => setCategory(GAME_CATEGORY)}
-                className={`rounded-lg py-2.5 text-sm font-semibold transition ${
-                  isGame
-                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
-                    : 'text-zinc-400 hover:text-white'
-                }`}
-              >
-                🎮 Tarayıcı Oyunu
-              </button>
-            </div>
+            {/* Hızlı Tür Seçici (Sadece normal /projects/new sayfasında görünür, ?type=game ile gelince gizlenir) */}
+            {!isGameParam && (
+              <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-black/30 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setCategory(PROJECT_CATEGORIES[0])}
+                  className={`rounded-lg py-2.5 text-sm font-semibold transition ${
+                    !isGame
+                      ? 'border border-emerald-500/40 bg-emerald-500/20 text-emerald-300'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🛠️ AI Aracı / Proje
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCategory(GAME_CATEGORY)}
+                  className={`rounded-lg py-2.5 text-sm font-semibold transition ${
+                    isGame
+                      ? 'border border-purple-500/40 bg-purple-500/20 text-purple-300'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  🎮 Tarayıcı Oyunu
+                </button>
+              </div>
+            )}
 
             {/* Canlı Demo / Oyun URL */}
             <div>
@@ -489,36 +528,69 @@ export default function NewProjectPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                  Kategori
-                </label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-zinc-900 px-4 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                >
-                  {CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat} className="bg-zinc-900 text-white">
-                      {cat === GAME_CATEGORY ? '🎮 Tarayıcı Oyunu' : cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* Kategori (Proje Modu) veya Oyun Türü (Oyun Modu) - Modern Chip Seçici */}
+            <div>
+              <label className="mb-2 block text-sm font-medium text-zinc-300">
+                {isGame ? 'Oyun Türü (Etiket olarak eklenir)' : 'Kategori'}
+              </label>
 
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                  Etiketler (virgülle ayır)
-                </label>
-                <input
-                  type="text"
-                  value={tags}
-                  onChange={(e) => setTags(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                  placeholder={isGame ? 'aksiyon, bulmaca, retro' : 'yapay-zeka, saas, nextjs'}
-                />
-              </div>
+              {isGame ? (
+                <div className="flex flex-wrap gap-2">
+                  {GAME_GENRES.map((genre) => {
+                    const isSelected = parsedTags.some(
+                      (t) => t.toLowerCase() === genre.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={genre}
+                        type="button"
+                        onClick={() => toggleGameGenre(genre)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
+                          isSelected
+                            ? 'border-purple-400/60 bg-purple-500/25 text-purple-200'
+                            : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {isSelected ? `✓ ${genre}` : genre}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {PROJECT_CATEGORIES.map((cat) => {
+                    const isSelected = category === cat;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setCategory(cat)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition active:scale-95 ${
+                          isSelected
+                            ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                            : 'border-white/10 bg-white/5 text-zinc-300 hover:border-white/25 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Etiketler */}
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-zinc-300">
+                Etiketler (virgülle ayır)
+              </label>
+              <input
+                type="text"
+                value={tags}
+                onChange={(e) => setTags(e.target.value)}
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
+                placeholder={isGame ? 'aksiyon, bulmaca, retro' : 'yapay-zeka, saas, nextjs'}
+              />
             </div>
 
             <div>
@@ -891,5 +963,13 @@ export default function NewProjectPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function NewProjectPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#0a0a0f]" />}>
+      <NewProjectFormContent />
+    </Suspense>
   );
 }
