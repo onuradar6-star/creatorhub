@@ -1,5 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+const MAX_IMAGES = 5;
+
+function decodeHtml(str: string) {
+  return str
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .trim();
+}
+
 function extractMeta(html: string, property: string): string | null {
   const regex = new RegExp(
     `<meta[^>]+(?:property|name)=["']${property}["'][^>]+content=["']([^"']+)["']`,
@@ -9,7 +21,57 @@ function extractMeta(html: string, property: string): string | null {
     `<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${property}["']`,
     'i'
   );
-  return html.match(regex)?.[1] || html.match(reverseRegex)?.[1] || null;
+  const raw = html.match(regex)?.[1] || html.match(reverseRegex)?.[1] || null;
+  return raw ? decodeHtml(raw) : null;
+}
+
+function resolveUrl(rawUrl: string, baseUrl: string): string | null {
+  try {
+    if (!rawUrl || rawUrl.startsWith('data:')) return null;
+    const absolute = new URL(rawUrl, baseUrl).href;
+    if (!absolute.startsWith('http://') && !absolute.startsWith('https://')) {
+      return null;
+    }
+    return absolute;
+  } catch {
+    return null;
+  }
+}
+
+function isUsefulImage(url: string): boolean {
+  const lower = url.toLowerCase();
+  const blocked = [
+    '.svg',
+    '.ico',
+    'favicon',
+    'logo',
+    'avatar',
+    'sprite',
+    'emoji',
+    'pixel',
+    '1x1',
+    'badge',
+    'tracking',
+    'doubleclick',
+    'googlesyndication',
+  ];
+  return !blocked.some((word) => lower.includes(word));
+}
+
+function extractYoutubeId(parsed: URL): string | null {
+  if (parsed.hostname.includes('youtu.be')) {
+    return parsed.pathname.replace('/', '').split('/')[0] || null;
+  }
+  if (parsed.hostname.includes('youtube.com')) {
+    const v = parsed.searchParams.get('v');
+    if (v) return v;
+    const parts = parsed.pathname.split('/').filter(Boolean);
+    const embedIdx = parts.indexOf('embed');
+    if (embedIdx !== -1 && parts[embedIdx + 1]) return parts[embedIdx + 1];
+    const shortsIdx = parts.indexOf('shorts');
+    if (shortsIdx !== -1 && parts[shortsIdx + 1]) return parts[shortsIdx + 1];
+  }
+  return null;
 }
 
 export async function GET(req: NextRequest) {
@@ -29,9 +91,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Geçersiz URL' }, { status: 400 });
   }
 
+  const domain = parsed.hostname.replace(/^www\./, '');
+  const favicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
+
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
+    const timeout = setTimeout(() => controller.abort(), 7000);
 
     const res = await fetch(parsed.toString(), {
       signal: controller.signal,
@@ -54,7 +119,7 @@ export async function GET(req: NextRequest) {
     const title =
       extractMeta(html, 'og:title') ||
       extractMeta(html, 'twitter:title') ||
-      html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ||
+      decodeHtml(html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1] || '') ||
       parsed.hostname;
 
     const description =
@@ -63,35 +128,50 @@ export async function GET(req: NextRequest) {
       extractMeta(html, 'description') ||
       '';
 
-    let image =
-      extractMeta(html, 'og:image') ||
-      extractMeta(html, 'twitter:image') ||
-      null;
+    const imageSet = new Set<string>();
 
-    // YouTube linkiyse doğrudan yüksek kaliteli kapak görselini al
-    if (
-      !image &&
-      (parsed.hostname.includes('youtube.com') ||
-        parsed.hostname.includes('youtu.be'))
-    ) {
-      const videoId = parsed.hostname.includes('youtu.be')
-        ? parsed.pathname.slice(1)
-        : parsed.searchParams.get('v');
-      if (videoId) {
-        image = `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    // 1. YouTube özel yüksek kaliteli kapak görseli
+    const ytId = extractYoutubeId(parsed);
+    if (ytId) {
+      imageSet.add(`https://img.youtube.com/vi/${ytId}/maxresdefault.jpg`);
+      imageSet.add(`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`);
+    }
+
+    // 2. OpenGraph / Twitter görselleri
+    const metaImages = [
+      extractMeta(html, 'og:image'),
+      extractMeta(html, 'twitter:image'),
+    ];
+    for (const img of metaImages) {
+      if (img) {
+        const resolved = resolveUrl(img, parsed.toString());
+        if (resolved && isUsefulImage(resolved)) {
+          imageSet.add(resolved);
+        }
       }
     }
 
-    // Göreceli görsel yolunu tam URL'ye çevir
-    if (image && image.startsWith('/')) {
-      image = `${parsed.origin}${image}`;
+    // 3. Sayfa içindeki diğer <img> etiketleri (maks. 5 görsele tamamlar)
+    if (imageSet.size < MAX_IMAGES) {
+      const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
+      let match: RegExpExecArray | null;
+      while ((match = imgRegex.exec(html)) !== null && imageSet.size < MAX_IMAGES) {
+        const resolved = resolveUrl(match[1], parsed.toString());
+        if (resolved && isUsefulImage(resolved)) {
+          imageSet.add(resolved);
+        }
+      }
     }
+
+    const images = Array.from(imageSet).slice(0, MAX_IMAGES);
 
     return NextResponse.json({
       title: title.slice(0, 120),
       description: description.slice(0, 260),
-      image,
-      domain: parsed.hostname.replace(/^www\./, ''),
+      image: images[0] || null,
+      images,
+      domain,
+      favicon,
     });
   } catch {
     return NextResponse.json(
