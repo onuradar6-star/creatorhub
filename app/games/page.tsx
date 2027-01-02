@@ -127,7 +127,7 @@ export default function GamesPage() {
 
             <div className="flex shrink-0 flex-wrap items-center gap-3">
               <Link
-                href="/projects/new"
+                href="/projects/new?type=game"
                 className="rounded-xl bg-purple-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-400 active:scale-95"
               >
                 + Oyununu Paylaş
@@ -207,7 +207,7 @@ export default function GamesPage() {
                 : 'Farklı bir kelime veya filtre deneyebilirsin.'}
             </p>
             <Link
-              href="/projects/new"
+              href="/projects/new?type=game"
               className="mt-5 inline-flex rounded-xl bg-purple-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-purple-400"
             >
               + İlk Oyunu Paylaş
