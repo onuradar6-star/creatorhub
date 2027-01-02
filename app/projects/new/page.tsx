@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
+const GAME_CATEGORY = 'Tarayıcı Oyunu';
+
 const CATEGORIES = [
+  GAME_CATEGORY,
   'Web / SaaS',
   'Görsel / Tasarım AI',
   'Video & Ses AI',
@@ -18,6 +21,8 @@ const QUICK_AI_TOOLS = [
   'ChatGPT',
   'Claude',
   'Cursor',
+  'Bolt',
+  'Replit',
   'Midjourney',
   'v0',
   'Supabase',
@@ -49,7 +54,7 @@ export default function NewProjectPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState(CATEGORIES[0]);
+  const [category, setCategory] = useState(CATEGORIES[1]); // Varsayılan: Web / SaaS
   const [demoUrl, setDemoUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
   const [aiTools, setAiTools] = useState('');
@@ -64,8 +69,9 @@ export default function NewProjectPage() {
   const [isDragging, setIsDragging] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const isGame = category === GAME_CATEGORY;
+
   useEffect(() => {
-    // Önceden kalmış eski bir taslak varsa tarayıcıdan tamamen temizle
     try {
       localStorage.removeItem('creatorhub_new_project_draft_v1');
     } catch {
@@ -202,7 +208,7 @@ export default function NewProjectPage() {
   function handleClearForm() {
     setTitle('');
     setDescription('');
-    setCategory(CATEGORIES[0]);
+    setCategory(CATEGORIES[1]);
     setDemoUrl('');
     setGithubUrl('');
     setAiTools('');
@@ -279,14 +285,14 @@ export default function NewProjectPage() {
     if (!userId) return;
 
     if (!title.trim()) {
-      setMessage({ type: 'error', text: 'Lütfen bir proje başlığı gir.' });
+      setMessage({ type: 'error', text: isGame ? 'Lütfen bir oyun başlığı gir.' : 'Lütfen bir proje başlığı gir.' });
       return;
     }
 
     if (!isValidHttpUrl(demoUrl)) {
       setMessage({
         type: 'error',
-        text: 'Canlı Demo URL sadece http:// veya https:// ile başlamalıdır.',
+        text: `${isGame ? 'Oyun' : 'Canlı Demo'} URL sadece http:// veya https:// ile başlamalıdır.`,
       });
       return;
     }
@@ -323,7 +329,7 @@ export default function NewProjectPage() {
     setSaving(false);
 
     if (error) {
-      setMessage({ type: 'error', text: `Proje paylaşılamadı: ${error.message}` });
+      setMessage({ type: 'error', text: `Paylaşılamadı: ${error.message}` });
       return;
     }
 
@@ -334,7 +340,7 @@ export default function NewProjectPage() {
     } else if (username) {
       router.push(`/${username}`);
     } else {
-      router.push('/feed');
+      router.push(isGame ? '/games' : '/feed');
     }
   }
 
@@ -346,7 +352,6 @@ export default function NewProjectPage() {
 
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
-      {/* Üst Arka Plan Işıltısı */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-indigo-600/15 blur-[120px]" />
         <div className="absolute top-1/3 right-1/4 h-96 w-96 rounded-full bg-emerald-500/10 blur-[120px]" />
@@ -360,7 +365,7 @@ export default function NewProjectPage() {
               CreatorHub Vitrin
             </p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-white">
-              Yeni Proje Paylaş
+              {isGame ? '🎮 Yeni Oyun Paylaş' : 'Yeni Proje Paylaş'}
             </h1>
           </div>
 
@@ -374,6 +379,12 @@ export default function NewProjectPage() {
                 Formu Temizle
               </button>
             )}
+            <Link
+              href="/games"
+              className="rounded-xl border border-purple-500/30 bg-purple-500/10 px-4 py-2 text-sm font-medium text-purple-300 backdrop-blur-md transition hover:bg-purple-500/20 hover:text-white active:scale-95"
+            >
+              🎮 Oyunlar
+            </Link>
             <Link
               href="/feed"
               className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-medium text-zinc-300 backdrop-blur-md transition hover:bg-white/10 hover:text-white active:scale-95"
@@ -398,11 +409,37 @@ export default function NewProjectPage() {
             onSubmit={handleSubmit}
             className="space-y-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 backdrop-blur-xl sm:p-6 lg:col-span-7"
           >
-            {/* Canlı Demo URL + Otomatik Önizleme Çekme */}
+            {/* Hızlı Tür Seçici (Oyun mu / Proje mi?) */}
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-white/10 bg-black/30 p-1.5">
+              <button
+                type="button"
+                onClick={() => setCategory(CATEGORIES[1])}
+                className={`rounded-lg py-2.5 text-sm font-semibold transition ${
+                  !isGame
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                🛠️ AI Aracı / Proje
+              </button>
+              <button
+                type="button"
+                onClick={() => setCategory(GAME_CATEGORY)}
+                className={`rounded-lg py-2.5 text-sm font-semibold transition ${
+                  isGame
+                    ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                🎮 Tarayıcı Oyunu
+              </button>
+            </div>
+
+            {/* Canlı Demo / Oyun URL */}
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label className="text-sm font-medium text-zinc-300">
-                  Canlı Demo / Proje Linki
+                  {isGame ? 'Canlı Oyun Linki (URL)' : 'Canlı Demo / Proje Linki'}
                 </label>
                 {demoUrl.trim() && (
                   <button
@@ -421,17 +458,23 @@ export default function NewProjectPage() {
                 onChange={(e) => setDemoUrl(e.target.value)}
                 onBlur={() => fetchLinkPreview(demoUrl, false)}
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="https://... (yapıştırınca başlık ve görseller otomatik gelir)"
+                placeholder={
+                  isGame
+                    ? 'https://... (Vercel, Replit, GitHub Pages, itch.io oyun linki)'
+                    : 'https://... (yapıştırınca başlık ve görseller otomatik gelir)'
+                }
               />
               <p className="mt-1.5 text-[11px] text-zinc-500">
-                YouTube, GitHub veya herhangi bir web sitesi linki yapıştırabilirsin.
+                {isGame
+                  ? 'Kurulum gerektirmeyen, tarayıcıda doğrudan açılan oyun linkini yapıştır.'
+                  : 'YouTube, GitHub veya herhangi bir web sitesi linki yapıştırabilirsin.'}
               </p>
             </div>
 
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-sm font-medium text-zinc-300">
-                  Proje Başlığı <span className="text-emerald-400">*</span>
+                  {isGame ? 'Oyun Başlığı' : 'Proje Başlığı'} <span className="text-emerald-400">*</span>
                 </label>
                 <span className="text-[11px] text-zinc-500">{title.length}/80</span>
               </div>
@@ -442,7 +485,7 @@ export default function NewProjectPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 required
                 className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Örn: AI Video Otomasyon Aracı"
+                placeholder={isGame ? 'Örn: Uzay Kaçışı 2D' : 'Örn: AI Video Otomasyon Aracı'}
               />
             </div>
 
@@ -458,7 +501,7 @@ export default function NewProjectPage() {
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat} className="bg-zinc-900 text-white">
-                      {cat}
+                      {cat === GAME_CATEGORY ? '🎮 Tarayıcı Oyunu' : cat}
                     </option>
                   ))}
                 </select>
@@ -473,7 +516,7 @@ export default function NewProjectPage() {
                   value={tags}
                   onChange={(e) => setTags(e.target.value)}
                   className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                  placeholder="yapay-zeka, saas, nextjs"
+                  placeholder={isGame ? 'aksiyon, bulmaca, retro' : 'yapay-zeka, saas, nextjs'}
                 />
               </div>
             </div>
@@ -489,7 +532,11 @@ export default function NewProjectPage() {
                 onChange={(e) => setDescription(e.target.value)}
                 rows={4}
                 className="w-full resize-none rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-emerald-500/60 focus:ring-2 focus:ring-emerald-500/20"
-                placeholder="Projen ne yapıyor, hangi sorunu çözüyor ve nasıl geliştirdin?"
+                placeholder={
+                  isGame
+                    ? 'Oyunun amacı ne, hangi tuşlarla oynanıyor? İpuçları ve rekor hedefi yazabilirsin.'
+                    : 'Projen ne yapıyor, hangi sorunu çözüyor ve nasıl geliştirdin?'
+                }
               />
             </div>
 
@@ -506,10 +553,10 @@ export default function NewProjectPage() {
               />
             </div>
 
-            {/* AI Araçları + Hızlı Seçim */}
+            {/* AI Araçları */}
             <div>
               <label className="mb-1.5 block text-sm font-medium text-zinc-300">
-                Kullanılan AI Araçları / Teknolojiler
+                {isGame ? 'Hangi AI Araçlarıyla Yapıldı?' : 'Kullanılan AI Araçları / Teknolojiler'}
               </label>
               <input
                 type="text"
@@ -541,11 +588,11 @@ export default function NewProjectPage() {
               </div>
             </div>
 
-            {/* Çoklu Görsel Galerisi (Sürükle & Bırak Destekli) */}
+            {/* Görsel Galerisi */}
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-sm font-medium text-zinc-300">
-                  Proje Görselleri
+                  {isGame ? 'Oyun Ekran Görüntüleri' : 'Proje Görselleri'}
                 </label>
                 <span className="text-[11px] text-zinc-500">
                   {images.length}/{MAX_IMAGES} görsel
@@ -604,7 +651,6 @@ export default function NewProjectPage() {
                 </p>
               </div>
 
-              {/* Seçili Görseller Şeridi */}
               {images.length > 0 && (
                 <div className="mt-3 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                   {images.map((img, idx) => (
@@ -672,9 +718,11 @@ export default function NewProjectPage() {
             <button
               type="submit"
               disabled={saving || uploading}
-              className="w-full rounded-xl bg-emerald-500 px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-50"
+              className={`w-full rounded-xl px-5 py-3 text-sm font-semibold text-zinc-950 transition active:scale-[0.99] disabled:opacity-50 ${
+                isGame ? 'bg-purple-400 hover:bg-purple-300' : 'bg-emerald-500 hover:bg-emerald-400'
+              }`}
             >
-              {saving ? 'Yayınlanıyor...' : 'Projeyi Yayınla'}
+              {saving ? 'Yayınlanıyor...' : isGame ? '🎮 Oyunu Yayınla' : 'Projeyi Yayınla'}
             </button>
           </form>
 
@@ -683,13 +731,18 @@ export default function NewProjectPage() {
             <div className="sticky top-8">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-sm font-semibold text-zinc-300">Canlı Kart Önizlemesi</h2>
-                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
-                  Vitrin Görünümü
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                    isGame
+                      ? 'border-purple-500/30 bg-purple-500/10 text-purple-300'
+                      : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  }`}
+                >
+                  {isGame ? 'Oyun Salonu Görünümü' : 'Vitrin Görünümü'}
                 </span>
               </div>
 
               <div className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl shadow-2xl">
-                {/* Önizleme Görseli / Galeri */}
                 <div className="group relative h-52 w-full bg-gradient-to-br from-zinc-900 via-zinc-800/80 to-indigo-950/50">
                   {activePreviewImage ? (
                     <img
@@ -699,15 +752,23 @@ export default function NewProjectPage() {
                     />
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center text-zinc-500">
-                      <span className="text-sm font-medium">Kapak görseli seçilmedi</span>
+                      <span className="text-sm font-medium">
+                        {isGame ? 'Oyun kapak görseli seçilmedi' : 'Kapak görseli seçilmedi'}
+                      </span>
                       <span className="mt-1 text-xs text-zinc-600">
                         Link yapıştırınca veya yükleyince burada görünecek
                       </span>
                     </div>
                   )}
 
-                  <span className="absolute top-3 left-3 rounded-lg border border-white/15 bg-black/60 px-2.5 py-1 text-xs font-medium text-zinc-200 backdrop-blur-md">
-                    {category}
+                  <span
+                    className={`absolute top-3 left-3 rounded-lg border px-2.5 py-1 text-xs font-medium backdrop-blur-md ${
+                      isGame
+                        ? 'border-purple-400/30 bg-purple-950/70 text-purple-200'
+                        : 'border-white/15 bg-black/60 text-zinc-200'
+                    }`}
+                  >
+                    {isGame ? '🎮 Tarayıcı Oyunu' : category}
                   </span>
 
                   {images.length > 1 && (
@@ -736,7 +797,6 @@ export default function NewProjectPage() {
                   )}
                 </div>
 
-                {/* Önizleme İçerik */}
                 <div className="p-5">
                   <div className="mb-3 flex items-center gap-2.5">
                     {avatarUrl ? (
@@ -761,12 +821,14 @@ export default function NewProjectPage() {
                   </div>
 
                   <h3 className="text-lg font-bold text-white">
-                    {title.trim() || 'Proje Başlığı Burada Görünecek'}
+                    {title.trim() || (isGame ? 'Oyun Başlığı Burada Görünecek' : 'Proje Başlığı Burada Görünecek')}
                   </h3>
 
                   <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-zinc-400">
                     {description.trim() ||
-                      'Projenin kısa açıklaması, çözdüğü problem ve kullandığın teknolojiler bu alanda sergilenecek.'}
+                      (isGame
+                        ? 'Oyunun kısa açıklaması ve nasıl oynandığı bu alanda sergilenecek.'
+                        : 'Projenin kısa açıklaması, çözdüğü problem ve kullandığın teknolojiler bu alanda sergilenecek.')}
                   </p>
 
                   {parsedAiTools.length > 0 && (
@@ -805,8 +867,14 @@ export default function NewProjectPage() {
                         </span>
                       )}
                       {demoUrl.trim() && (
-                        <span className="rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-medium text-emerald-300">
-                          Demo ↗
+                        <span
+                          className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                            isGame
+                              ? 'bg-purple-500/20 text-purple-300'
+                              : 'bg-emerald-500/20 text-emerald-300'
+                          }`}
+                        >
+                          {isGame ? '▶ Hemen Oyna' : 'Demo ↗'}
                         </span>
                       )}
                     </div>
