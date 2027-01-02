@@ -229,6 +229,7 @@ export default function GamesPage() {
 
               <Link
                 href="/projects/new?type=game"
+                style={{ color: '#ffffff' }}
                 className="rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/25 transition hover:scale-105 hover:from-purple-500 hover:to-indigo-500 active:scale-95"
               >
                 + Oyununu Paylaş
@@ -402,6 +403,7 @@ export default function GamesPage() {
             </p>
             <Link
               href="/projects/new?type=game"
+              style={{ color: '#ffffff' }}
               className="mt-5 inline-flex rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:scale-105 hover:from-purple-500 hover:to-indigo-500 active:scale-95"
             >
               + İlk Oyunu Paylaş
@@ -535,6 +537,7 @@ export default function GamesPage() {
                             href={playUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            style={{ color: '#ffffff' }}
                             className="rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:scale-105 hover:from-purple-500 hover:to-indigo-500 active:scale-95"
                           >
                             ▶ Oyna
