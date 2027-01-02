@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { useTheme } from '@/app/components/ThemeProvider';
 
 function GithubIcon() {
   return (
@@ -59,8 +60,51 @@ function GlobeIcon() {
   );
 }
 
+function SunIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2" />
+      <path d="M12 20v2" />
+      <path d="m4.93 4.93 1.41 1.41" />
+      <path d="m17.66 17.66 1.41 1.41" />
+      <path d="M2 12h2" />
+      <path d="M20 12h2" />
+      <path d="m6.34 17.66-1.41 1.41" />
+      <path d="m19.07 4.93-1.41 1.41" />
+    </svg>
+  );
+}
+
+function MoonIcon() {
+  return (
+    <svg
+      className="h-4 w-4"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+    </svg>
+  );
+}
+
 export default function EditProfilePage() {
   const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
 
   const [userId, setUserId] = useState<string | null>(null);
   const [username, setUsername] = useState('');
@@ -488,6 +532,35 @@ export default function EditProfilePage() {
             {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
           </button>
         </form>
+
+        {/* Görünüm / Tema Ayarı */}
+        <section className="mt-6 flex flex-col gap-4 rounded-3xl border border-white/[0.08] bg-[#101014]/90 p-5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              Görünüm
+            </h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Açık veya koyu tema arasında geçiş yap.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 active:scale-95"
+          >
+            {theme === 'dark' ? (
+              <>
+                <SunIcon />
+                <span>Açık Tema</span>
+              </>
+            ) : (
+              <>
+                <MoonIcon />
+                <span>Koyu Tema</span>
+              </>
+            )}
+          </button>
+        </section>
 
         {/* Hesap İşlemleri / Çıkış Yap */}
         <section className="mt-6 flex flex-col gap-4 rounded-3xl border border-red-500/20 bg-red-500/[0.04] p-5 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
