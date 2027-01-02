@@ -886,12 +886,20 @@ export default function FeedPage() {
               const isOwner = currentUserId === project.user_id;
               const isSaved = savedIds.includes(project.id);
               const isMenuOpen = openMenuId === project.id;
+              const isGame = project.category === 'Tarayıcı Oyunu';
 
-              const galleryImages =
+              const rawGalleryImages =
                 Array.isArray(project.images) && project.images.length > 0
                   ? project.images.filter(Boolean)
                   : project.image_url
                   ? [project.image_url]
+                  : [];
+
+              const galleryImages =
+                rawGalleryImages.length > 0
+                  ? rawGalleryImages
+                  : isGame && project.demo_url
+                  ? [`https://image.thum.io/get/width/1200/crop/630/noanimate/${project.demo_url}`]
                   : [];
 
               return (
@@ -1047,7 +1055,7 @@ export default function FeedPage() {
                     />
                   )}
 
-                  {/* Alt Etkileşim Barı (Modern SVG İkonlar + Demoyu dene) */}
+                  {/* Alt Etkileşim Barı (Modern SVG İkonlar + Demoyu dene / Oyna) */}
                   <div className="flex items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
                     <div className="flex items-center gap-1.5 sm:gap-2">
                       {/* Modern SVG Oy (Upvote) Butonu */}
@@ -1174,9 +1182,13 @@ export default function FeedPage() {
                           href={project.demo_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-indigo-500 active:scale-95"
+                          className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold text-white transition active:scale-95 ${
+                            isGame
+                              ? 'bg-purple-500 hover:bg-purple-400'
+                              : 'bg-indigo-600 hover:bg-indigo-500'
+                          }`}
                         >
-                          Demoyu dene
+                          {isGame ? '▶ Oyna' : 'Demoyu dene'}
                         </a>
                       )}
                     </div>
