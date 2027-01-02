@@ -100,8 +100,8 @@ function ProjectGallery({
 
         {images.length > 1 && (
           <>
-            {/* Sağ Üst Sayaç */}
-            <span className="pointer-events-none absolute top-2.5 right-2.5 rounded-lg border border-white/15 bg-black/65 px-2 py-0.5 text-[11px] font-medium text-zinc-200 backdrop-blur-md">
+            {/* Sağ Üst Sayaç (Açık ve Koyu Temada Net Beyaz) */}
+            <span className="pointer-events-none absolute top-2.5 right-2.5 rounded-full bg-black/75 px-2.5 py-0.5 text-[11px] font-semibold !text-white shadow backdrop-blur-md">
               {activeIndex + 1} / {images.length}
             </span>
 
@@ -110,7 +110,7 @@ function ProjectGallery({
               <button
                 type="button"
                 onClick={() => goToSlide(activeIndex - 1)}
-                className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
+                className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm !text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
                 aria-label="Önceki görsel"
               >
                 ‹
@@ -120,7 +120,7 @@ function ProjectGallery({
               <button
                 type="button"
                 onClick={() => goToSlide(activeIndex + 1)}
-                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm !text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
                 aria-label="Sonraki görsel"
               >
                 ›
@@ -128,7 +128,7 @@ function ProjectGallery({
             )}
 
             {/* Alt Nokta Göstergeleri */}
-            <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/50 px-2 py-1 backdrop-blur-sm">
+            <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
               {images.map((_, idx) => (
                 <button
                   key={`${projectId}-dot-${idx}`}
@@ -136,7 +136,7 @@ function ProjectGallery({
                   onClick={() => goToSlide(idx)}
                   aria-label={`Görsel ${idx + 1}`}
                   className={`h-1.5 rounded-full transition-all ${
-                    idx === activeIndex ? 'w-4 bg-emerald-400' : 'w-1.5 bg-white/50'
+                    idx === activeIndex ? 'w-4 bg-emerald-400' : 'w-1.5 bg-white/60'
                   }`}
                 />
               ))}
@@ -421,18 +421,40 @@ export default function FeedPage() {
     setTogglingFollowId(null);
   }
 
-  async function handleShareProject(projectId: string) {
+  async function handleCopyLink(projectId: string) {
     try {
       const shareUrl = `${window.location.origin}/projects/${projectId}`;
       await navigator.clipboard.writeText(shareUrl);
       setCopiedId(projectId);
-      toast.success('Proje bağlantısı kopyalandı!');
+      toast.success('Bağlantı kopyalandı!');
       setTimeout(() => {
         setCopiedId((prev) => (prev === projectId ? null : prev));
       }, 2000);
     } catch {
       toast.error('Bağlantı kopyalanamadı.');
     }
+  }
+
+  async function handleShareProject(project: Project) {
+    const shareUrl = `${window.location.origin}/projects/${project.id}`;
+
+    // Mobilde ve destekleyen tarayıcılarda yerel paylaşım menüsünü aç
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: project.title,
+          text: project.description || `${project.title} - CreatorHub`,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // Kullanıcı paylaşım penceresini kapattıysa sessizce çık
+        return;
+      }
+    }
+
+    // Desteklemeyen masaüstü tarayıcılarda bağlantıyı kopyala
+    await handleCopyLink(project.id);
   }
 
   function handleHideProject(projectId: string) {
@@ -942,15 +964,15 @@ export default function FeedPage() {
                       {isMenuOpen && (
                         <div
                           onClick={(e) => e.stopPropagation()}
-                          className="absolute right-0 top-9 z-40 w-48 overflow-hidden rounded-xl border border-white/15 bg-[#12121a] p-1.5 shadow-2xl"
+                          className="absolute right-0 top-9 z-40 w-48 overflow-hidden rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-white/15 dark:bg-[#12121a]"
                         >
                           <button
                             type="button"
                             onClick={() => {
-                              handleShareProject(project.id);
+                              handleCopyLink(project.id);
                               setOpenMenuId(null);
                             }}
-                            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+                            className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/10"
                           >
                             Bağlantıyı kopyala
                           </button>
@@ -959,7 +981,7 @@ export default function FeedPage() {
                             <button
                               type="button"
                               onClick={() => handleHideProject(project.id)}
-                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-200 transition hover:bg-white/10"
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-zinc-700 transition hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-white/10"
                             >
                               Gizle
                             </button>
@@ -969,7 +991,7 @@ export default function FeedPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteProject(project.id)}
-                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-400 transition hover:bg-red-500/15"
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
                             >
                               Projeyi sil
                             </button>
@@ -977,7 +999,7 @@ export default function FeedPage() {
                             <button
                               type="button"
                               onClick={handleReportProject}
-                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-400 transition hover:bg-red-500/15"
+                              className="flex w-full items-center rounded-lg px-3 py-2 text-left text-xs font-medium text-red-600 transition hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-500/15"
                             >
                               Bildir
                             </button>
@@ -1072,10 +1094,10 @@ export default function FeedPage() {
                         <span>{project.commentsCount}</span>
                       </Link>
 
-                      {/* Paylaş İkonu */}
+                      {/* Gerçek Paylaş İkonu */}
                       <button
                         type="button"
-                        onClick={() => handleShareProject(project.id)}
+                        onClick={() => handleShareProject(project)}
                         aria-label="Paylaş"
                         className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95"
                       >
