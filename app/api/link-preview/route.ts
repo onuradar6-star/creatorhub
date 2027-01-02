@@ -94,6 +94,48 @@ export async function GET(req: NextRequest) {
   const domain = parsed.hostname.replace(/^www\./, '');
   const favicon = `https://www.google.com/s2/favicons?domain=${domain}&sz=64`;
 
+  // 1. YOUTUBE ÖZEL ÇÖZÜM (oEmbed ile gerçek başlık + 4'lü kare galerisi)
+  const ytId = extractYoutubeId(parsed);
+  if (ytId) {
+    try {
+      const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+      const oembedRes = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`
+      );
+
+      let ytTitle = 'YouTube Videosu';
+      let ytAuthor = '';
+
+      if (oembedRes.ok) {
+        const oembed = await oembedRes.json();
+        if (oembed.title) ytTitle = String(oembed.title);
+        if (oembed.author_name) ytAuthor = String(oembed.author_name);
+      }
+
+      // Ana kapak + videonun otomatik 3 farklı karesi
+      const ytImages = [
+        `https://img.youtube.com/vi/${ytId}/hqdefault.jpg`,
+        `https://img.youtube.com/vi/${ytId}/1.jpg`,
+        `https://img.youtube.com/vi/${ytId}/2.jpg`,
+        `https://img.youtube.com/vi/${ytId}/3.jpg`,
+      ];
+
+      return NextResponse.json({
+        title: ytTitle.slice(0, 120),
+        description: ytAuthor
+          ? `${ytAuthor} kanalından YouTube videosu.`
+          : 'YouTube video paylaşımı.',
+        image: ytImages[0],
+        images: ytImages,
+        domain: 'youtube.com',
+        favicon,
+      });
+    } catch {
+      // oEmbed başarısız olursa normal akışa düşsün
+    }
+  }
+
+  // 2. DİĞER TÜM WEB SİTELERİ
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 7000);
@@ -130,14 +172,6 @@ export async function GET(req: NextRequest) {
 
     const imageSet = new Set<string>();
 
-    // 1. YouTube özel yüksek kaliteli kapak görseli
-    const ytId = extractYoutubeId(parsed);
-    if (ytId) {
-      imageSet.add(`https://img.youtube.com/vi/${ytId}/maxresdefault.jpg`);
-      imageSet.add(`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`);
-    }
-
-    // 2. OpenGraph / Twitter görselleri
     const metaImages = [
       extractMeta(html, 'og:image'),
       extractMeta(html, 'twitter:image'),
@@ -151,7 +185,6 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    // 3. Sayfa içindeki diğer <img> etiketleri (maks. 5 görsele tamamlar)
     if (imageSet.size < MAX_IMAGES) {
       const imgRegex = /<img[^>]+src=["']([^"']+)["'][^>]*>/gi;
       let match: RegExpExecArray | null;

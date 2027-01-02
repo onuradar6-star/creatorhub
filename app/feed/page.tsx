@@ -23,6 +23,7 @@ interface Project {
   ai_tools: string[] | null;
   tags: string[] | null;
   image_url: string | null;
+  images?: string[] | null;
   created_at: string;
   author?: Profile;
   likesCount: number;
@@ -41,6 +42,109 @@ const FEED_TABS: { id: FeedTab; label: string }[] = [
 ];
 
 const PAGE_SIZE = 10;
+
+function ProjectGallery({
+  projectId,
+  title,
+  images,
+}: {
+  projectId: string;
+  title: string;
+  images: string[];
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  if (images.length === 0) return null;
+
+  function handleScroll() {
+    const el = scrollRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== activeIndex) setActiveIndex(idx);
+  }
+
+  function goToSlide(idx: number) {
+    const el = scrollRef.current;
+    if (!el) return;
+    const clamped = Math.max(0, Math.min(idx, images.length - 1));
+    el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+    setActiveIndex(clamped);
+  }
+
+  return (
+    <div className="px-4 pb-3 sm:px-5 sm:pb-4">
+      <div className="group relative overflow-hidden rounded-xl border border-white/10 bg-black/30">
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="flex snap-x snap-mandatory overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {images.map((img, idx) => (
+            <Link
+              key={`${projectId}-img-${idx}`}
+              href={`/projects/${projectId}`}
+              className="block w-full shrink-0 snap-center"
+            >
+              <img
+                src={img}
+                alt={`${title} - ${idx + 1}`}
+                loading="lazy"
+                className="max-h-72 w-full object-cover transition duration-300 hover:scale-[1.01] sm:max-h-96"
+              />
+            </Link>
+          ))}
+        </div>
+
+        {images.length > 1 && (
+          <>
+            {/* Sağ Üst Sayaç */}
+            <span className="pointer-events-none absolute top-2.5 right-2.5 rounded-lg border border-white/15 bg-black/65 px-2 py-0.5 text-[11px] font-medium text-zinc-200 backdrop-blur-md">
+              {activeIndex + 1} / {images.length}
+            </span>
+
+            {/* Masaüstü Geçiş Okları */}
+            {activeIndex > 0 && (
+              <button
+                type="button"
+                onClick={() => goToSlide(activeIndex - 1)}
+                className="absolute top-1/2 left-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
+                aria-label="Önceki görsel"
+              >
+                ‹
+              </button>
+            )}
+            {activeIndex < images.length - 1 && (
+              <button
+                type="button"
+                onClick={() => goToSlide(activeIndex + 1)}
+                className="absolute top-1/2 right-2 -translate-y-1/2 rounded-full bg-black/65 px-2.5 py-1 text-sm text-white opacity-0 transition group-hover:opacity-100 hover:bg-black/90"
+                aria-label="Sonraki görsel"
+              >
+                ›
+              </button>
+            )}
+
+            {/* Alt Nokta Göstergeleri */}
+            <div className="absolute bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-black/50 px-2 py-1 backdrop-blur-sm">
+              {images.map((_, idx) => (
+                <button
+                  key={`${projectId}-dot-${idx}`}
+                  type="button"
+                  onClick={() => goToSlide(idx)}
+                  aria-label={`Görsel ${idx + 1}`}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === activeIndex ? 'w-4 bg-emerald-400' : 'w-1.5 bg-white/50'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function FeedPage() {
   const toast = useToast();
@@ -682,6 +786,13 @@ export default function FeedPage() {
                 currentUserId !== project.user_id &&
                 !followingIds.includes(project.user_id);
 
+              const galleryImages =
+                Array.isArray(project.images) && project.images.length > 0
+                  ? project.images.filter(Boolean)
+                  : project.image_url
+                  ? [project.image_url]
+                  : [];
+
               return (
                 <article
                   key={project.id}
@@ -772,20 +883,12 @@ export default function FeedPage() {
                     )}
                   </div>
 
-                  {project.image_url && (
-                    <Link
-                      href={`/projects/${project.id}`}
-                      className="block px-4 pb-3 sm:px-5 sm:pb-4"
-                    >
-                      <div className="overflow-hidden rounded-xl border border-white/10">
-                        <img
-                          src={project.image_url}
-                          alt={project.title}
-                          loading="lazy"
-                          className="max-h-72 w-full object-cover transition duration-300 hover:scale-[1.02] sm:max-h-96"
-                        />
-                      </div>
-                    </Link>
+                  {galleryImages.length > 0 && (
+                    <ProjectGallery
+                      projectId={project.id}
+                      title={project.title}
+                      images={galleryImages}
+                    />
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-2.5 sm:px-5 sm:py-3">
