@@ -28,6 +28,7 @@ export default function GamesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedTool, setSelectedTool] = useState<string>('Tümü');
+  const [selectedGenre, setSelectedGenre] = useState<string>('Tümü');
 
   useEffect(() => {
     async function loadGames() {
@@ -79,6 +80,14 @@ export default function GamesPage() {
     loadGames();
   }, []);
 
+  const availableGenres = Array.from(
+    new Set(
+      games.flatMap((g) =>
+        Array.isArray(g.tags) ? g.tags.map((t) => t.replace(/^#/, '').trim()).filter(Boolean) : []
+      )
+    )
+  ).slice(0, 10);
+
   const availableTools = Array.from(
     new Set(
       games.flatMap((g) => (Array.isArray(g.ai_tools) ? g.ai_tools : []))
@@ -92,11 +101,17 @@ export default function GamesPage() {
       (game.description || '').toLowerCase().includes(search.toLowerCase()) ||
       (game.tags || []).some((t) => t.toLowerCase().includes(search.toLowerCase()));
 
+    const matchesGenre =
+      selectedGenre === 'Tümü' ||
+      (game.tags || []).some(
+        (t) => t.replace(/^#/, '').trim().toLowerCase() === selectedGenre.toLowerCase()
+      );
+
     const matchesTool =
       selectedTool === 'Tümü' ||
       (game.ai_tools || []).some((t) => t.toLowerCase() === selectedTool.toLowerCase());
 
-    return matchesSearch && matchesTool;
+    return matchesSearch && matchesGenre && matchesTool;
   });
 
   return (
@@ -141,41 +156,75 @@ export default function GamesPage() {
             </div>
           </div>
 
-          {/* Arama & AI Aracı Filtresi */}
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Oyun veya etiket ara..."
-              className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/20 sm:max-w-xs"
-            />
+          {/* Arama & Filtreler */}
+          <div className="mt-6 space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Oyun veya etiket ara..."
+                className="w-full rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/20 sm:max-w-xs"
+              />
 
-            {availableTools.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              {availableTools.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-medium text-zinc-500">AI Aracı:</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTool('Tümü')}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                      selectedTool === 'Tümü'
+                        ? 'border-indigo-400/50 bg-indigo-500/25 text-indigo-200'
+                        : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                    }`}
+                  >
+                    Tümü
+                  </button>
+                  {availableTools.map((tool) => (
+                    <button
+                      key={tool}
+                      type="button"
+                      onClick={() => setSelectedTool(tool)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                        selectedTool === tool
+                          ? 'border-indigo-400/50 bg-indigo-500/25 text-indigo-200'
+                          : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {tool}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {availableGenres.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+                <span className="text-[11px] font-medium text-zinc-500">Tür:</span>
                 <button
                   type="button"
-                  onClick={() => setSelectedTool('Tümü')}
+                  onClick={() => setSelectedGenre('Tümü')}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                    selectedTool === 'Tümü'
+                    selectedGenre === 'Tümü'
                       ? 'border-purple-400/50 bg-purple-500/25 text-purple-200'
                       : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
                   }`}
                 >
                   Tümü
                 </button>
-                {availableTools.map((tool) => (
+                {availableGenres.map((genre) => (
                   <button
-                    key={tool}
+                    key={genre}
                     type="button"
-                    onClick={() => setSelectedTool(tool)}
+                    onClick={() => setSelectedGenre(genre)}
                     className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                      selectedTool === tool
+                      selectedGenre === genre
                         ? 'border-purple-400/50 bg-purple-500/25 text-purple-200'
                         : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
                     }`}
                   >
-                    {tool}
+                    {genre}
                   </button>
                 ))}
               </div>
@@ -204,7 +253,7 @@ export default function GamesPage() {
             <p className="mt-1 text-sm text-zinc-400">
               {games.length === 0
                 ? 'İlk tarayıcı oyununu sen paylaş, Oyun Salonu\'nun açılışını yap!'
-                : 'Farklı bir kelime veya filtre deneyebilirsin.'}
+                : 'Farklı bir kelime, tür veya AI aracı filtresi deneyebilirsin.'}
             </p>
             <Link
               href="/projects/new?type=game"
@@ -262,8 +311,21 @@ export default function GamesPage() {
                       {game.description || 'Bu tarayıcı oyununu hemen dene ve yorumlarını paylaş.'}
                     </p>
 
+                    {game.tags && game.tags.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {game.tags.slice(0, 2).map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded-md border border-purple-400/20 bg-purple-500/10 px-2 py-0.5 text-[11px] font-medium text-purple-200"
+                          >
+                            #{tag.replace(/^#/, '')}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
                     {game.ai_tools && game.ai_tools.length > 0 && (
-                      <div className="mt-3 flex flex-wrap gap-1.5">
+                      <div className="mt-2 flex flex-wrap gap-1.5">
                         {game.ai_tools.slice(0, 3).map((tool) => (
                           <span
                             key={tool}
