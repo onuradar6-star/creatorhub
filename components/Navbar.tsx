@@ -293,11 +293,36 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/70 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:h-16">
-          {/* Logo */}
+        <div className="relative mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:h-16">
+          {/* Sol Üst: Mobilde Profil Avatarı (Giriş yaptıysa), Masaüstünde gizli */}
+          <div className="flex items-center sm:hidden">
+            {isLoggedIn && username ? (
+              <Link
+                href={`/${username}`}
+                aria-label="Profilim"
+                className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/15 transition active:scale-95"
+              >
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={username}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center bg-blue-600 text-sm font-bold text-white">
+                    {avatarInitial}
+                  </span>
+                )}
+              </Link>
+            ) : (
+              <div className="w-9" />
+            )}
+          </div>
+
+          {/* Logo: Mobilde tam ortada, Masaüstünde solda */}
           <Link
             href="/feed"
-            className="shrink-0 text-lg font-extrabold tracking-tight text-white transition hover:opacity-90"
+            className="absolute left-1/2 -translate-x-1/2 shrink-0 text-lg font-extrabold tracking-tight text-white transition hover:opacity-90 sm:static sm:translate-x-0"
           >
             Creator<span className="text-blue-500">Hub</span>
           </Link>
@@ -601,27 +626,29 @@ export default function Navbar() {
             <span>Keşfet</span>
           </Link>
 
-          {isLoggedIn && username && (
+          {isLoggedIn && (
             <Link
-              href={`/${username}`}
+              href="/settings/profile"
               className={`flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
-                pathname === `/${username}`
+                pathname?.startsWith('/settings')
                   ? 'text-white'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={username}
-                  className="h-5 w-5 rounded-full object-cover ring-1 ring-white/20"
-                />
-              ) : (
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
-                  {avatarInitial}
-                </span>
-              )}
-              <span>Profil</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+              <span>Ayarlar</span>
             </Link>
           )}
         </div>
