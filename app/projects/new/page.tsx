@@ -27,7 +27,6 @@ const QUICK_AI_TOOLS = [
   'ElevenLabs',
 ];
 
-const DRAFT_STORAGE_KEY = 'creatorhub_new_project_draft_v1';
 const MAX_IMAGES = 5;
 
 function isValidHttpUrl(value: string) {
@@ -63,10 +62,16 @@ export default function NewProjectPage() {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [draftLoaded, setDraftLoaded] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
+    // Önceden kalmış eski bir taslak varsa tarayıcıdan tamamen temizle
+    try {
+      localStorage.removeItem('creatorhub_new_project_draft_v1');
+    } catch {
+      // sessizce yoksay
+    }
+
     async function checkAuth() {
       const {
         data: { user },
@@ -92,54 +97,6 @@ export default function NewProjectPage() {
 
     checkAuth();
   }, [router]);
-
-  // Kayıtlı taslağı yükle
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(DRAFT_STORAGE_KEY);
-      if (saved) {
-        const draft = JSON.parse(saved);
-        if (draft.title) setTitle(draft.title);
-        if (draft.description) setDescription(draft.description);
-        if (draft.category && CATEGORIES.includes(draft.category)) setCategory(draft.category);
-        if (draft.demoUrl) setDemoUrl(draft.demoUrl);
-        if (draft.githubUrl) setGithubUrl(draft.githubUrl);
-        if (draft.aiTools) setAiTools(draft.aiTools);
-        if (draft.tags) setTags(draft.tags);
-        if (Array.isArray(draft.images) && draft.images.length > 0) {
-          setImages(draft.images.slice(0, MAX_IMAGES));
-        } else if (draft.imageUrl) {
-          setImages([draft.imageUrl]);
-        }
-      }
-    } catch {
-      // localStorage erişilemiyorsa sessizce devam et
-    } finally {
-      setDraftLoaded(true);
-    }
-  }, []);
-
-  // Değişiklikleri otomatik taslak olarak kaydet
-  useEffect(() => {
-    if (!draftLoaded) return;
-    try {
-      localStorage.setItem(
-        DRAFT_STORAGE_KEY,
-        JSON.stringify({
-          title,
-          description,
-          category,
-          demoUrl,
-          githubUrl,
-          aiTools,
-          tags,
-          images,
-        })
-      );
-    } catch {
-      // sessizce yoksay
-    }
-  }, [title, description, category, demoUrl, githubUrl, aiTools, tags, images, draftLoaded]);
 
   const parsedAiTools = aiTools
     .split(',')
@@ -242,7 +199,7 @@ export default function NewProjectPage() {
     }
   }
 
-  function handleClearDraft() {
+  function handleClearForm() {
     setTitle('');
     setDescription('');
     setCategory(CATEGORIES[0]);
@@ -254,11 +211,6 @@ export default function NewProjectPage() {
     setPreviewIndex(0);
     setLastFetchedUrl('');
     setMessage(null);
-    try {
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } catch {
-      // sessizce yoksay
-    }
   }
 
   async function processImageFile(file: File) {
@@ -375,11 +327,7 @@ export default function NewProjectPage() {
       return;
     }
 
-    try {
-      localStorage.removeItem(DRAFT_STORAGE_KEY);
-    } catch {
-      // sessizce yoksay
-    }
+    handleClearForm();
 
     if (inserted?.id) {
       router.push(`/projects/${inserted.id}`);
@@ -420,10 +368,10 @@ export default function NewProjectPage() {
             {hasContent && (
               <button
                 type="button"
-                onClick={handleClearDraft}
+                onClick={handleClearForm}
                 className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-xs font-medium text-zinc-400 transition hover:border-red-500/30 hover:bg-red-500/10 hover:text-red-300 active:scale-95"
               >
-                Taslağı Temizle
+                Formu Temizle
               </button>
             )}
             <Link
