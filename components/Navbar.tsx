@@ -317,10 +317,11 @@ export default function Navbar() {
 
             <Link
               href="/games"
+              style={{ color: pathname?.startsWith('/games') ? '#6b21a8' : '#7e22ce' }}
               className={`hidden rounded-xl border px-3 py-1.5 text-sm font-semibold transition sm:inline-flex items-center gap-1.5 ${
                 pathname?.startsWith('/games')
-                  ? 'border-purple-400/40 bg-purple-500/20 text-purple-200'
-                  : 'border-purple-500/25 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20 hover:text-white'
+                  ? 'border-purple-400/60 bg-purple-500/20'
+                  : 'border-purple-400/35 bg-purple-500/10 hover:bg-purple-500/20'
               }`}
             >
               <span>🎮</span>
@@ -533,8 +534,9 @@ export default function Navbar() {
 
           <Link
             href="/games"
+            style={pathname?.startsWith('/games') ? { color: '#7e22ce' } : undefined}
             className={`flex flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
-              pathname?.startsWith('/games') ? 'text-purple-300' : 'text-zinc-400 hover:text-purple-200'
+              pathname?.startsWith('/games') ? 'text-purple-700' : 'text-zinc-400 hover:text-purple-600'
             }`}
           >
             <svg
