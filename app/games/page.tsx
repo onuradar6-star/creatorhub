@@ -24,11 +24,11 @@ interface GameProject {
 }
 
 const FLOATING_ICONS = [
-  { icon: '🎮', className: 'top-8 left-[6%] text-3xl sm:text-4xl animate-float-slow opacity-25' },
-  { icon: '👾', className: 'top-20 right-[8%] text-2xl sm:text-4xl animate-float-delayed opacity-25' },
-  { icon: '🕹️', className: 'bottom-10 left-[12%] text-2xl sm:text-3xl animate-float-reverse opacity-20' },
-  { icon: '⚡', className: 'top-1/2 right-[4%] text-2xl sm:text-3xl animate-float-slow opacity-20' },
-  { icon: '🏆', className: 'bottom-14 right-[14%] text-2xl sm:text-3xl animate-float-delayed opacity-20' },
+  { icon: '🎮', className: 'top-6 left-[5%] text-3xl sm:text-5xl animate-float-slow opacity-45' },
+  { icon: '👾', className: 'top-16 right-[7%] text-3xl sm:text-5xl animate-float-delayed opacity-45' },
+  { icon: '🕹️', className: 'bottom-8 left-[10%] text-3xl sm:text-4xl animate-float-reverse opacity-40' },
+  { icon: '⚡', className: 'top-1/2 right-[3%] text-3xl sm:text-4xl animate-float-slow opacity-40' },
+  { icon: '🏆', className: 'bottom-12 right-[14%] text-3xl sm:text-4xl animate-float-delayed opacity-40' },
 ];
 
 export default function GamesPage() {
@@ -270,7 +270,7 @@ export default function GamesPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Oyun veya etiket ara..."
-                className="w-full rounded-xl border border-white/10 bg-black/45 px-4 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-purple-400/60 focus:ring-2 focus:ring-purple-500/25 sm:max-w-xs"
+                className="w-full rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder-zinc-300 outline-none transition focus:border-purple-400/70 focus:ring-2 focus:ring-purple-500/30 sm:max-w-xs"
               />
 
               {availableTools.length > 0 && (
