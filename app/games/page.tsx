@@ -217,6 +217,12 @@ export default function GamesPage() {
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filteredGames.map((game) => {
               const playUrl = game.demo_url || game.project_url;
+              const coverImage =
+                game.image_url ||
+                (playUrl
+                  ? `https://image.thum.io/get/width/1200/crop/630/noanimate/${playUrl}`
+                  : null);
+
               return (
                 <article
                   key={game.id}
@@ -227,9 +233,9 @@ export default function GamesPage() {
                     href={`/projects/${game.id}`}
                     className="relative block h-48 w-full overflow-hidden bg-gradient-to-br from-purple-950/60 via-zinc-900 to-indigo-950/60"
                   >
-                    {game.image_url ? (
+                    {coverImage ? (
                       <img
-                        src={game.image_url}
+                        src={coverImage}
                         alt={game.title}
                         className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                       />
